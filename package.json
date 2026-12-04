@@ -1,7 +1,7 @@
 {
     "name": "hier-sync-local",
     "productName": "Hier Sync Local",
-    "version": "1.0.0",
+    "version": "1.3.0",
     "description": "Desktop app for ZKTeco attendance devices (Laravel + Electron)",
     "author": "Hier Business Solutions Inc.",
     "main": "electron/main.js",
@@ -11,7 +11,11 @@
         "dev:ui": "vite",
         "build": "vite build",
         "stage": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage.ps1",
-        "dist": "npm run stage && electron-builder --win --x64"
+        "dist": "npm run stage && electron-builder --win --x64",
+        "release:patch": "npm version patch -m \"Release v%s\"",
+        "release:minor": "npm version minor -m \"Release v%s\"",
+        "release:major": "npm version major -m \"Release v%s\"",
+        "version": "node scripts/changelog-release.js && git add CHANGELOG.md"
     },
     "devDependencies": {
         "@inertiajs/vue3": "^3.11.0",
@@ -20,6 +24,7 @@
         "electron": "^33.0.0",
         "electron-builder": "^25.0.0",
         "laravel-vite-plugin": "^3.2.1",
+        "rcedit": "^4.0.1",
         "tailwindcss": "^4.3.5",
         "vite": "^8.4.1",
         "vue": "^3.5.47"
@@ -46,9 +51,9 @@
         ],
         "win": {
             "target": "nsis",
+            "icon": "build/icon.ico",
             "signAndEditExecutable": false,
-            "requestedExecutionLevel": "asInvoker",
-            "icon": "build/icon.png"
+            "requestedExecutionLevel": "asInvoker"
         },
         "nsis": {
             "oneClick": false,
@@ -56,7 +61,8 @@
             "allowToChangeInstallationDirectory": true,
             "include": "build/installer.nsh",
             "artifactName": "Hier-Sync-Local-Setup-${version}.exe"
-        }
+        },
+        "afterPack": "build/after-pack.js"
     },
     "engines": {
         "node": "^20.19.0 || >=22.12.0"

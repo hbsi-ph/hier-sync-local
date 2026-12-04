@@ -16,7 +16,7 @@ class AutoSyncSettingsRequest extends FormRequest
     {
         return [
             'enabled' => 'required|boolean',
-            'minutes' => 'required|integer|between:30,1440',
+            'minutes' => 'required|integer|between:5,1440',
         ];
     }
 }

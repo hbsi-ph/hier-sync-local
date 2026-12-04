@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Device;
+use App\Models\SyncLog;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
@@ -11,7 +12,7 @@ use Illuminate\Support\Carbon;
 class DeviceResource extends JsonResource
 {
     /** @param  array{id: string, action: string}|null  $runningAction */
-    public function __construct(Device $resource, private ?array $runningAction = null)
+    public function __construct(Device $resource, private ?array $runningAction = null, private ?SyncLog $lastPush = null)
     {
         parent::__construct($resource);
     }
@@ -33,6 +34,13 @@ class DeviceResource extends JsonResource
             'last_sync_attempt_at' => $this->iso($this->last_sync_attempt_at),
             'last_sync_ok' => $this->last_sync_ok,
             'last_sync_message' => $this->last_sync_message,
+            'sync_failures' => (int) $this->sync_failures,
+            'last_push' => $this->lastPush ? [
+                'ok' => $this->lastPush->level === 'success',
+                'records' => (int) $this->lastPush->records,
+                'message' => $this->lastPush->message,
+                'at' => $this->iso($this->lastPush->created_at),
+            ] : null,
             'running_action' => $this->runningAction,
         ];
     }

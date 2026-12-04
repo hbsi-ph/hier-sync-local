@@ -39,6 +39,7 @@ class DevicesPageTest extends DeviceTestCase
                 ->where('auto_sync', true)->where('users_count', 1)->where('logs_count', 1)
                 ->where('last_synced_at', null)->where('last_sync_attempt_at', null)
                 ->where('last_sync_ok', null)->where('last_sync_message', null)
+                ->where('sync_failures', 0)->where('last_push', null)
                 ->where('running_action', null))
             ->where('stats', ['devices' => 1, 'users' => 1, 'records' => 1, 'today' => 0])
             ->where('problem', null)->where('sdkRegistered', true)
@@ -99,8 +100,10 @@ class DevicesPageTest extends DeviceTestCase
     public function test_auto_sync_settings(): void
     {
         Setting::put('auto_sync_enabled', '0');
+        Setting::put('auto_sync_minutes', 2);
+        $this->assertSame(['enabled' => false, 'minutes' => 5], $this->props()['autoSync']);
         Setting::put('auto_sync_minutes', 10);
-        $this->assertSame(['enabled' => false, 'minutes' => 30], $this->props()['autoSync']);
+        $this->assertSame(['enabled' => false, 'minutes' => 10], $this->props()['autoSync']);
         Setting::put('auto_sync_minutes', 120);
         $this->assertSame(['enabled' => false, 'minutes' => 120], $this->props()['autoSync']);
     }
@@ -114,9 +117,9 @@ class DevicesPageTest extends DeviceTestCase
             ->has('errors'));
     }
 
-    public function test_app_version_defaults_to_1_0_0(): void
+    public function test_app_version_comes_from_package_json(): void
     {
-        $this->assertSame('1.0.0', config('app.version'));
+        $this->assertSame(json_decode(file_get_contents(base_path('package.json')), true)['version'], config('app.version'));
     }
 
     public function test_timezone_config_defaults_to_manila(): void

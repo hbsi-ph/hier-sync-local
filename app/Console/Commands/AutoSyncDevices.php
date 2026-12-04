@@ -24,7 +24,7 @@ class AutoSyncDevices extends Command
             return self::SUCCESS;
         }
 
-        $minutes = max(30, (int) Setting::get('auto_sync_minutes', 30));
+        $minutes = max(5, (int) Setting::get('auto_sync_minutes', 30));
 
         // The desktop shell ticks every minute; skip if a previous run is still going.
         $lock = Cache::lock('devices-auto-sync', 600);
@@ -43,11 +43,17 @@ class AutoSyncDevices extends Command
         return self::SUCCESS;
     }
 
+    /** Minutes to wait before the next attempt: the interval when healthy, 5, 10, 20, then 30 while failing. */
+    public static function waitMinutes(int $interval, int $failures): int
+    {
+        return $failures <= 0 ? $interval : min(5 * 2 ** min($failures - 1, 3), 30);
+    }
+
     private function isDue(Device $d, int $minutes): bool
     {
         return $this->option('force')
             || ! $d->last_sync_attempt_at
-            || $d->last_sync_attempt_at->lte(now()->subMinutes($minutes));
+            || $d->last_sync_attempt_at->lte(now()->subMinutes(self::waitMinutes($minutes, $d->sync_failures)));
     }
 
     private function syncDevice(Device $d, int $minutes, DeviceActionRunner $runner, DeviceActionStore $actions): void
@@ -71,7 +77,7 @@ class AutoSyncDevices extends Command
             $actions->start($d->id, DeviceAction::AutoSync, $id, $deviceLock->owner());
 
             try {
-                $result = $runner->syncLogs($d);
+                $result = $runner->syncLogs($d, ! $this->option('force'));
             } catch (\Throwable $e) {
                 $result = ['status' => 'error', 'message' => $e->getMessage()];
             }

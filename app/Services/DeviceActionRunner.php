@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DeviceAction;
 use App\Models\Device;
+use App\Models\SyncLog;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,7 +24,7 @@ class DeviceActionRunner
     {
         return match ($action) {
             DeviceAction::SyncLogs, DeviceAction::AutoSync => $this->syncLogs($device),
-            DeviceAction::SyncUsers => $this->withClient($device, fn (ZkemClient $zk) => $this->syncUsers($device, $zk)),
+            DeviceAction::SyncUsers => $this->recordingFailure($device, 'pull_users', fn () => $this->withClient($device, fn (ZkemClient $zk) => $this->syncUsers($device, $zk))),
             DeviceAction::Test => $this->withClient($device, fn (ZkemClient $zk) => $this->test($device, $zk)),
             DeviceAction::SyncTime => $this->withClient($device, fn (ZkemClient $zk) => $zk->syncTime()
                 ? $this->ok("Device clock set to this PC's time.")
@@ -31,10 +32,15 @@ class DeviceActionRunner
         };
     }
 
-    /** Pull logs through LogSyncer::syncAndRecord(); the status mirrors last_sync_ok. */
-    public function syncLogs(Device $device): array
+    /**
+     * Pull logs through LogSyncer::syncAndRecord(); the status mirrors last_sync_ok.
+     * $quietRepeats (timer runs) keeps a repeated failure out of the activity history.
+     *
+     * @return array{status: string, message: string}
+     */
+    public function syncLogs(Device $device, bool $quietRepeats = false): array
     {
-        $result = $this->syncer->syncAndRecord($device);
+        $result = $this->syncer->syncAndRecord($device, $quietRepeats);
         $device->refresh();
 
         return $device->last_sync_ok
@@ -42,14 +48,39 @@ class DeviceActionRunner
             : $this->error((string) $device->last_sync_message);
     }
 
+    /**
+     * Run $callback; on failure write the error to the activity history (type $logType) and rethrow.
+     *
+     * @param  callable(): array{status: string, message: string}  $callback
+     * @return array{status: string, message: string}
+     */
+    private function recordingFailure(Device $device, string $logType, callable $callback): array
+    {
+        try {
+            return $callback();
+        } catch (\Throwable $e) {
+            SyncLog::record($logType, 'error', $e->getMessage(), $device);
+
+            throw $e;
+        }
+    }
+
     private function syncUsers(Device $device, ZkemClient $zk): array
     {
         $users = $zk->users();
         DB::transaction(function () use ($users, $device) {
             foreach ($users as $u) {
-                $device->users()->updateOrCreate(['enroll_number' => $u['enroll_number']], $u);
+                $row = $device->users()->firstOrNew(['enroll_number' => $u['enroll_number']]);
+                // A full name kept here only holds while the device still stores the name we saw last;
+                // if someone renamed the user on the terminal, the device wins.
+                if ($row->exists && $row->name !== $u['name']) {
+                    $row->display_name = null;
+                }
+                $row->fill($u)->save();
             }
         });
+
+        SyncLog::record('pull_users', 'success', 'Pulled '.count($users).' user(s) from the device.', $device, count($users));
 
         return $this->ok('Users synced: '.count($users).' on device.');
     }

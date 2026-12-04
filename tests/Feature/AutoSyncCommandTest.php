@@ -95,13 +95,13 @@ class AutoSyncCommandTest extends DeviceTestCase
         $b = $this->makeDevice(['name' => 'b']);
         $this->app->bind(LogSyncer::class, fn () => new class extends LogSyncer
         {
-            public function syncAndRecord(Device $device): string
+            public function syncAndRecord(Device $device, bool $quietRepeats = false): string
             {
                 if ($device->name === 'a') {
                     throw new \RuntimeException('syncer exploded');
                 }
 
-                return parent::syncAndRecord($device);
+                return parent::syncAndRecord($device, $quietRepeats);
             }
         });
 
@@ -119,7 +119,7 @@ class AutoSyncCommandTest extends DeviceTestCase
         {
             public function __construct(private $test) {}
 
-            public function syncAndRecord(Device $device): string
+            public function syncAndRecord(Device $device, bool $quietRepeats = false): string
             {
                 $this->test->seen['page'] = $this->test->get('/devices')->viewData('page')['props']['devices'][0]['running_action'];
                 $this->test->seen['start'] = $this->test->postJson("/devices/{$device->id}/actions", ['action' => 'test'])->getStatusCode();

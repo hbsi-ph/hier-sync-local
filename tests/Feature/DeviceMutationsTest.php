@@ -202,10 +202,10 @@ class DeviceMutationsTest extends DeviceTestCase
 
     public function test_auto_sync_minutes_rules_and_persistence(): void
     {
-        foreach ([29, 1441, 'abc', null] as $bad) {
+        foreach ([4, 1441, 'abc', null] as $bad) {
             $this->post('/auto-sync', ['enabled' => true, 'minutes' => $bad])->assertSessionHasErrors('minutes');
         }
-        $this->from('/devices')->post('/auto-sync', ['enabled' => true, 'minutes' => 30])->assertSessionHas('ok', 'Auto sync settings saved.');
+        $this->from('/devices')->post('/auto-sync', ['enabled' => true, 'minutes' => 5])->assertSessionHas('ok', 'Auto sync settings saved.');
         $this->post('/auto-sync', ['enabled' => false, 'minutes' => 1440])->assertSessionHasNoErrors();
         $this->assertSame('1440', Setting::get('auto_sync_minutes'));
         $this->assertSame('0', Setting::get('auto_sync_enabled'));
