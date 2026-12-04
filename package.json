@@ -8,26 +8,47 @@
     "private": true,
     "scripts": {
         "start": "electron .",
+        "dev:ui": "vite",
+        "build": "vite build",
         "stage": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage.ps1",
         "dist": "npm run stage && electron-builder --win --x64"
     },
     "devDependencies": {
+        "@inertiajs/vue3": "^3.11.0",
+        "@tailwindcss/vite": "^4.3.5",
+        "@vitejs/plugin-vue": "^6.1.1",
         "electron": "^33.0.0",
-        "electron-builder": "^25.0.0"
+        "electron-builder": "^25.0.0",
+        "laravel-vite-plugin": "^3.2.1",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.4.1",
+        "vue": "^3.5.47"
     },
     "build": {
         "appId": "com.hierpayroll.hiersynclocal",
         "productName": "Hier Sync Local",
-        "directories": { "output": "dist" },
-        "files": ["electron/**", "package.json"],
+        "directories": {
+            "output": "dist"
+        },
+        "files": [
+            "electron/**",
+            "package.json"
+        ],
         "extraResources": [
-            { "from": "build-stage/php", "to": "php" },
-            { "from": "build-stage/laravel", "to": "laravel" }
+            {
+                "from": "build-stage/php",
+                "to": "php"
+            },
+            {
+                "from": "build-stage/laravel",
+                "to": "laravel"
+            }
         ],
         "win": {
             "target": "nsis",
             "signAndEditExecutable": false,
-            "requestedExecutionLevel": "asInvoker"
+            "requestedExecutionLevel": "asInvoker",
+            "icon": "build/icon.png"
         },
         "nsis": {
             "oneClick": false,
@@ -36,5 +57,8 @@
             "include": "build/installer.nsh",
             "artifactName": "Hier-Sync-Local-Setup-${version}.exe"
         }
+    },
+    "engines": {
+        "node": "^20.19.0 || >=22.12.0"
     }
 }

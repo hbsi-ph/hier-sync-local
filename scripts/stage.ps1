@@ -9,15 +9,25 @@ $stage = Join-Path $root 'build-stage'
 $app = Join-Path $stage 'laravel'
 $php = Join-Path $stage 'php'
 
+# Build the Vue/Inertia assets first (public/build). Node is needed on the build machine only.
+Push-Location $root
+& npm ci
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'npm ci failed' }
+& npm run build
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'npm run build failed' }
+if (-not (Test-Path (Join-Path $root 'public\build\manifest.json'))) { Pop-Location; throw 'public\build\manifest.json was not generated' }
+Pop-Location
+
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $app, $php | Out-Null
 
 # Laravel app (no dev tooling, no local data, no secrets)
 robocopy $root $app /E /NFL /NDL /NJH /NJS /NP `
-    /XD node_modules php dist build-stage build .git tests desktop-data `
+    /XD node_modules php dist build-stage .git tests desktop-data .team .claude `
+        (Join-Path $root 'build') (Join-Path $root 'resources\branding') (Join-Path $root 'public\hot') `
         (Join-Path $root 'storage\desktop') (Join-Path $root 'storage\logs') (Join-Path $root 'sdk\x86') `
         (Join-Path $root 'vendor') `
-    /XF .env database.sqlite *.pdf README-DESKTOP.md package-lock.json | Out-Null
+    /XF .env database.sqlite *.pdf README-DESKTOP.md package-lock.json .mcp.json boost.json | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
 
 # desktop\php.ini lives in the app (excluded 'desktop-data' only matches nothing); make sure it is present

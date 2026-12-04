@@ -17,9 +17,7 @@ class ZkemClient
 
     private int $port = 4370;
 
-    public function __construct(private int $machineNumber = 1)
-    {
-    }
+    public function __construct(private int $machineNumber = 1) {}
 
     public static function bridgePath(): string
     {
@@ -33,13 +31,14 @@ class ZkemClient
         return $code === 0;
     }
 
-    public static function environmentProblem(): ?string
+    /** @param bool|null $registered an already known SDK registration state, to avoid a second registry query */
+    public static function environmentProblem(?bool $registered = null): ?string
     {
         if (! is_file(self::bridgePath())) {
             return 'bridge\\zkbridge.exe is missing. Build it with bridge\\build.bat.';
         }
 
-        if (! self::sdkRegistered()) {
+        if (! ($registered ?? self::sdkRegistered())) {
             return 'The ZKTeco SDK is not registered. Run sdk\\register-sdk.bat as Administrator.';
         }
 

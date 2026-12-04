@@ -102,7 +102,12 @@ function laravelEnv() {
         SESSION_DRIVER: 'file',
         CACHE_STORE: 'file',
         QUEUE_CONNECTION: 'sync',
-        LARAVEL_STORAGE_PATH: path.join(dataDir, 'storage'),    };
+        LARAVEL_STORAGE_PATH: path.join(dataDir, 'storage'),
+        APP_TIMEZONE: 'Asia/Manila',
+        APP_VERSION: app.getVersion(),
+        SESSION_LIFETIME: '10080',
+        INERTIA_SSR_ENABLED: 'false', // client-side rendering only; never call an SSR server
+    };
 }
 
 async function startLaravel() {
@@ -163,7 +168,7 @@ const SPLASH =`<!doctype html><meta charset="utf-8"><title>Hier Sync Local</titl
 
 async function createWindow() {
     win = new BrowserWindow({
-        width: 1200, height: 800, title: 'Hier Sync Local', icon: ICON_PATH,
+        width: 1200, height: 800, minWidth: 720, minHeight: 560, title: 'Hier Sync Local', icon: ICON_PATH,
         autoHideMenuBar: true, backgroundColor: '#212735', show: false,
         maximizable: false, fullscreenable: false,
     });
@@ -221,7 +226,8 @@ function runSyncNow() {
 }
 
 function createTray() {
-    tray = new Tray(nativeImage.createFromPath(ICON_PATH).resize({ width: 16, height: 16 }));
+    // tray.png (16 px) and tray@2x.png (32 px) are the simplified favicon art; Electron picks the @2x file on HiDPI.
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
     tray.setToolTip('Hier Sync Local');
     const menu = () => Menu.buildFromTemplate([
         { label: 'Open Hier Sync Local', click: showWindow },

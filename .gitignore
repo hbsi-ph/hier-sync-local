@@ -30,3 +30,6 @@ Thumbs.db
 /dist
 /storage/desktop
 /build-stage
+
+/.team/
+/.claude/

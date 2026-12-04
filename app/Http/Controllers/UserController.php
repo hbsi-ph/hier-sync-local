@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Device;
 use App\Models\DeviceUser;
+use App\Services\SdkEnvironment;
 use App\Services\ZkemClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class UserController extends Controller
         return view('users.index', [
             'users' => $users,
             'devices' => Device::orderBy('name')->get(),
-            'problem' => ZkemClient::environmentProblem(),
+            'problem' => app(SdkEnvironment::class)->problem(),
         ]);
     }
 
