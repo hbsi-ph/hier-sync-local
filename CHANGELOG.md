@@ -34,7 +34,7 @@ Then `npm run dist` builds the installer with the same version in its name.
 - Validation errors of the two cards are kept apart (Inertia error bags `payroll` and `autoSync`), so an error on one
   card never shows on the other. See [docs/INTERNAL-API.md](docs/INTERNAL-API.md#settings).
 - **New Payroll Sync and Sync logs pages** (third part of the interface redesign), built with Vue 3 and Inertia like
-  Devices and Settings. Only Users and Attendance still have the old look. Payroll Sync has a three-part strip (Last
+  Devices and Settings. At that point Users and Attendance still had the old look. Payroll Sync has a three-part strip (Last
   push, Unsent records, Last result), notes (push not set up, last result with the next retry, records waiting for a
   serial number) and the **Push by date range** card. Sync logs has a strip, filters (device, type, level, from, to
   with **Filter** and **Reset**), a table that scrolls inside its card, and paging. Details:
@@ -46,6 +46,21 @@ Then `npm run dist` builds the installer with the same version in its name.
 - **Push range form checks** the dates before sending and shows inline errors ("Pick a start or end date.", "The start
   date is after the end date.", "Enter a complete date."), a "Sending..." busy state, and refreshes the numbers without
   reloading the page.
+- **New Users page** (fourth part of the interface redesign), built with Vue 3 and Inertia. Only Attendance still has the
+  old look. Filter by **Device** and **Search** (name, display name, enroll number or card number) with **Filter** and
+  **Reset**; the list shows the name, card, device and an **Enabled** or **Disabled** pill (word and icon), 50 per page, with
+  a "Device stores: NAME" line when the terminal keeps a shorter name. **Edit** opens a dialog for the name, the card number
+  (digits only, up to 10; leave it blank or enter 0 to clear the card) and the **Enabled** switch. **Save to device**
+  writes it to the terminal and waits, showing "Saving to device…" and, after about 8 seconds, "Still waiting for the
+  device…". Details: [docs/USER-GUIDE.md](docs/USER-GUIDE.md#users).
+- **Users filters are checked.** An unknown or removed device or a search over 100 characters shows a friendly message
+  under the field and keeps the other filters, instead of an error page; a page number that is too high or not a number
+  goes to the nearest real page. See [docs/INTERNAL-API.md](docs/INTERNAL-API.md#users).
+- **Duplicate card is caught before the device is called.** Cards are compared as numbers on the same device (`007` and `7`
+  are the same card) and the message "Card N is already assigned to another user on this device." shows under **Card
+  number**. Nothing is written to the terminal.
+- **Partial save message.** If the terminal was updated but this app could not save its own copy, the page says "Saved to
+  the device, but this app could not update its copy. Pull users to refresh."
 
 ### Changed
 - **URL and username are required only when push is on.** With push off you can clear them (and save). A URL that is not
@@ -60,6 +75,13 @@ Then `npm run dist` builds the installer with the same version in its name.
 - **Sync logs times** show the day, month, year and time ("5 Dec 2026, 14:03:09") and the Asia/Manila zone is named in
   the column header.
 - The Payroll Sync and Sync logs menu items are in-app links (no full page load between the four new pages).
+- **Users search matches text literally.** `%` and `_` used to act as wildcards; they now match themselves, and a search of
+  `0` is applied like any other text. Letter case is ignored for A to Z only.
+- **An empty `enabled` value leaves the user alone.** A blank `enabled` used to disable the user; now absent, null and blank
+  all keep the terminal's state. Only a real true or false changes it (the page always sends one).
+- **Card number 0 clears the card**, the same as leaving it blank (the terminal uses 0 for no card).
+- Users uses an in-app link in the menu (no full page load from the other new pages).
+- The Users list order now ends with the record id, so paging is stable.
 
 ### Removed
 - The old Blade Settings page (`resources/views/settings/index.blade.php`). The route `settings.index` stays and now
@@ -68,6 +90,7 @@ Then `npm run dist` builds the installer with the same version in its name.
   and `LogPusher::retryRejected()` and `rejectedCount()`. The push code never recorded rejected rows (Hier Payroll
   returns no per-record results), so they never showed anything. Push behaviour is unchanged.
 - The Blade views `resources/views/sync/index.blade.php` and `resources/views/sync-logs/index.blade.php`.
+- The Blade view `resources/views/users/index.blade.php`. The route names stay.
 
 ## [1.4.0] - 2026-12-05
 

@@ -1,7 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
 import Icon from './Icon.vue';
-import { pageLabel } from '../utils/syncLogs';
+import { pageLabel } from '../utils/filters';
 
 /**
  * Previous / Next as real Inertia links (middle click and "open in new tab" work), "Page X of Y", one named nav.

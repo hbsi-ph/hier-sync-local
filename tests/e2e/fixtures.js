@@ -188,3 +188,51 @@ export function resetSyncLogsToBaseline() {
         insert.run('push', 'error', 'not_registered', id('Back office'), 'Back office', 'Unknown device.', 0, ago(120));
     });
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Phase 4 helpers (Users). SCRATCH database only. Seeded people are marked by a name or display name starting "E2E".
+   --------------------------------------------------------------------------------------------------------------- */
+/**
+ * Insert people on a seeded device. `users` is [{ device: 'Main entrance', enroll, name, display_name, card, enabled }].
+ * `bulk` adds that many filler people ("E2E Filler n") on Main entrance with enroll numbers 1000+.
+ */
+export function seedUsers(users = [], bulk = 0) {
+    withDb((db) => {
+        const id = (name) => db.prepare('SELECT id FROM devices WHERE name = ?').get(name)?.id;
+        const insert = db.prepare("INSERT INTO device_users (device_id, enroll_number, name, display_name, card_number, enabled, privilege, created_at, updated_at) VALUES (?,?,?,?,?,?,0,datetime('now'),datetime('now'))");
+        for (const u of users) insert.run(id(u.device ?? 'Main entrance'), String(u.enroll), u.name ?? '', u.display_name ?? null, u.card ?? null, u.enabled === false ? 0 : 1);
+        const main = id('Main entrance');
+        for (let i = 0; i < bulk; i++) insert.run(main, String(1000 + i), `E2E Filler ${i + 1}`, null, i % 3 === 0 ? null : String(5000000 + i), 1);
+    });
+}
+export const removeSeededUsers = () => withDb((db) => db.exec('DELETE FROM device_users'));
+export const userRow = (enroll, device = 'Main entrance') => withDb((db) => db.prepare('SELECT u.* FROM device_users u JOIN devices d ON d.id = u.device_id WHERE u.enroll_number = ? AND d.name = ?').get(String(enroll), device));
+
+/**
+ * Answer `PUT /users/{id}` without a terminal: the scratch row is updated (as the server would after a device write) and the
+ * reply is the same Inertia page object the real redirect would give, with the flash message. `mode`: 'ok' | 'error'.
+ * Returns the recorded request bodies.
+ */
+export async function mockUserSave(page, { mode = 'ok', message = null, delayMs = 0, change = {} } = {}) {
+    const calls = [];
+    await page.route(/\/users\/\d+$/, async (route) => {
+        const request = route.request();
+        if (request.method() !== 'PUT') return route.fallback();
+        const body = request.postDataJSON();
+        calls.push(body);
+        if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+        const userId = Number(request.url().split('/').pop());
+        if (mode === 'ok') {
+            withDb((db) => {
+                const sets = { name: body.name || undefined, card_number: /^0*$/.test(body.card_number ?? '') ? null : body.card_number, enabled: body.enabled ? 1 : 0, ...change };
+                for (const [k, v] of Object.entries(sets)) if (v !== undefined) db.prepare(`UPDATE device_users SET ${k} = ? WHERE id = ?`).run(v, userId);
+            });
+        }
+        const referer = new URL(request.headers().referer ?? `${new URL(request.url()).origin}/users`);
+        const inertia = await route.fetch({ method: 'GET', url: referer.href, headers: { ...request.headers(), 'content-type': undefined, 'x-http-method-override': undefined } });
+        const pageObject = await inertia.json();
+        pageObject.props.flash = mode === 'ok' ? { ok: message ?? 'Updated.' } : { error: message ?? 'Device unreachable.' };
+        return route.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'x-inertia': 'true', vary: 'X-Inertia' }, body: JSON.stringify(pageObject) });
+    });
+    return calls;
+}

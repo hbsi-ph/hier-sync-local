@@ -1,4 +1,4 @@
-# User guide: Devices, Settings, Payroll Sync and Sync logs
+# User guide: Devices, Users, Settings, Payroll Sync and Sync logs
 
 For the people who use Hier Sync Local to pull attendance from ZKTeco terminals and send it to Hier Payroll. Technical
 details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -6,11 +6,10 @@ details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITEC
 ## The menu on the left
 Six links, in this order: **Devices**, **Users**, **Attendance**, **Payroll Sync**, **Sync logs**, **Settings**.
 
-**Devices**, **Settings**, **Payroll Sync** and **Sync logs** have the new design. The other two pages (**Users** and
-**Attendance**) keep their old look and open with a full page load, so the screen blinks when you switch to or from
-them. They will be redesigned one at a time. On the new pages a narrow window (under 860
-pixels wide) turns the menu into a slim strip of icons; hover or Tab to an icon to see its name. The two older pages show
-the menu as a row of links across the top instead. The version number is at
+**Devices**, **Users**, **Settings**, **Payroll Sync** and **Sync logs** have the new design. Only **Attendance** keeps its
+old look and opens with a full page load, so the screen blinks when you switch to or from it. It will be redesigned
+next. On the new pages a narrow window (under 860 pixels wide) turns the menu into a slim strip of icons; hover or Tab to
+an icon to see its name. The older page shows the menu as a row of links across the top instead. The version number is at
 the bottom of the menu.
 
 ## What the Devices page shows
@@ -145,7 +144,97 @@ A repeat of the same error does not stack. A long toast is cut after two lines; 
 On **Settings**, in the Device auto-sync card (see [Settings](#settings)). The Devices page only shows a read-only summary and the per-device switches.
 
 ### Why do the other pages look different?
-Only Users and Attendance still have the old design (see "The menu on the left").
+Only Attendance still has the old design (see "The menu on the left").
+
+## Users
+Open **Users** from the menu. It lists the people pulled from your terminals, so you can find someone, change the name or
+card number stored on a terminal, and switch a user on or off. The sub line under the title says how many users match,
+for example "124 users. Edit a card number to write it to the device." ("1 user." for one; just "0 users." when there are none). If the list is empty, press **Pull users** on a device card (**Devices**, **More actions**,
+**Pull users**). Users are never created or deleted here.
+
+- **Filters:** choose a **Device** ("All devices" first) and/or type in **Search**, then press **Filter** (or Enter).
+  Nothing is filtered until you do. **Reset** (shown only while a filter is applied) clears both and returns to the first
+  page. Paging keeps the filters.
+- **Empty pages:** with no users at all the page says "No users yet" ("Use Pull users on the Devices page.") with an **Open
+  Devices** button. When the filters match nobody it says "No users match these filters" with **Reset**. With no devices it
+  says "No devices yet" ("Add a device on the Devices page.") with **Open Devices**.
+- **Search** matches the name, the display name, the enroll number and the card number, upper or lower case for letters
+  A to Z (accented and other letters must match exactly). It matches part of the text. Characters such as `%` and `_`
+  are searched literally. Spaces at the start and end are ignored, and spaces only count as no search.
+- **The list** has 50 users per page, ordered by device and then enroll number. Columns: **Employee** (the name, or
+  "Unnamed", with the enroll number as `#7`), **Card no.** (a dash when there is none), **Device** and **Status**.
+  On a narrow window the table scrolls sideways inside its card.
+- **Status** is a pill with a word and an icon: **Enabled** (check) or **Disabled** (minus). A disabled user is a normal
+  state, not an error: the terminal does not let that user punch.
+- **Device stores: NAME** appears under a name when the terminal keeps a different (shorter) name than the one shown here
+  (see "Why does it say Device stores?" below).
+- If the SDK is not registered, a banner explains it at the top. The **Edit** buttons stay available; a save should then fail
+  with an error message.
+
+### Edit a user
+Press **Edit** on a row (its full name for screen readers is, for example, "Edit Jane Cruz, #7, on Door"). The dialog
+is titled "Edit user" and shows "#7 on Door".
+- **Name:** up to 60 characters. The dialog opens with the current full name filled in (empty only for a user shown as
+  "Unnamed"). If you clear it and save, the current name is kept; a name cannot be removed here. Older terminals keep only
+  the first 8 characters; the full name stays in this app.
+- **Card number:** digits only, up to 10. Letters and symbols are removed as you type or paste. Leave it blank, or enter
+  `0`, to clear the card. Leading zeros are allowed (`007` is the same card as `7`).
+- **Enabled:** the switch turns the user on or off on the terminal ("A disabled user can't punch on the device").
+- Press **Save to device**. **Cancel** closes the dialog and drops what you typed.
+
+**The save is written to the terminal, and the app waits for it.** While it works the dialog is locked (fields are
+read-only, Esc, **Cancel** and a second press of **Save to device** do nothing) and shows "Saving to device…". After about
+8 seconds it adds "Still waiting for the device…". There is no time limit on the app's side:
+- A normal save is usually done within a few seconds (not yet measured on real hardware).
+- If the terminal is switched off or cannot be reached, the error should appear within about 3 seconds (an estimate from the
+  code, not yet measured on real hardware).
+- If the terminal accepts the connection but then does not answer, the wait could last a minute or more (also an estimate).
+While it waits, the whole app is busy: other pages and buttons respond only after the save ends.
+
+On success the dialog closes, a message appears at the bottom right ("Updated #7 on Door.") and focus returns to that row's
+**Edit** button. If the terminal keeps a shorter name, the message is instead `Updated #7. The device stores "Jane Cru"; the full
+name is kept in this app.` and the row shows "Device stores: Jane Cru". If the saved user no longer matches your filter (for example you cleared a card while searching by that
+card), focus moves to the "User list" heading and the new count is announced.
+
+If something goes wrong the dialog stays open with what you typed:
+- **"Card 12345 is already assigned to another user on this device."** under **Card number**. Nothing was sent to the
+  terminal. Use a different number, or clear the card of the other user first. The check compares numbers, so `0012345`
+  and `12345` are the same card. The same card on another device is fine.
+- **"Enter 1 to 10 digits, or leave it empty to clear the card."** or **"Enter a name of up to 60 characters."** under the
+  field.
+- **The device could not be reached** (or refused the write): an error message appears at the bottom right with the
+  reason, such as "Device 192.168.1.50:4370 is not reachable". The terminal and this app are unchanged. Check the device
+  cable, power and address, then press **Save to device** again.
+- **"Saved to the device, but this app could not update its copy. Pull users to refresh."** The terminal has the change,
+  but this app's list does not yet. Press **Pull users** on that device on the Devices page.
+
+### Users FAQ
+
+#### Why does it say "Device stores: NAME"?
+Older terminals keep only the first 8 characters of a name. This app keeps the full name you typed and shows it as the
+employee's name. When the terminal's own name differs, the line "Device stores: NAME" tells you what is on the terminal.
+When you pull users again, the full name is kept unless the name on the terminal changed.
+
+#### How do I clear a card?
+Leave **Card number** blank or enter `0`, then press **Save to device**. The row then shows a dash.
+
+#### Why does saving take a few seconds?
+The change is written to the terminal and read back before the dialog closes. See the waiting times above.
+
+#### The name field is empty. Does saving erase the name?
+Only users shown as "Unnamed" have an empty Name field. Saving without a name keeps the current name (none for Unnamed). To
+rename a user, type the new name.
+
+#### Why can't I add or delete a user here?
+Users come from the terminals. Add users on the terminal and press **Pull users** on the Devices page. Creating and
+deleting users from this app is not supported.
+
+#### I disabled a user. Why does the list still show them?
+The list shows every user pulled from the terminal. A disabled user stays in the list with the **Disabled** pill.
+
+#### The page says "Choose a device from the list." or "Search text can be up to 100 characters."
+An address you opened or bookmarked had a device that no longer exists, or a search that is too long. The page keeps the
+other filters and shows the message under the field.
 
 ## Settings
 Open **Settings** from the menu. It has two cards. Each card has its own save button (**Save settings** and **Save auto-sync

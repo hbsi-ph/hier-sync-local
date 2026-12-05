@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Services\DeviceSyncLock;
 use App\Services\SdkEnvironment;
 use Illuminate\Support\Facades\Cache;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\DeviceTestCase;
 use Tests\Support\FakeSdkEnvironment;
 
@@ -156,11 +157,11 @@ class DeviceHardeningTest extends DeviceTestCase
         $this->assertSame('2026-12-04T00:00:00+08:00', $this->get('/devices')->viewData('page')['props']['devices'][0]['last_synced_at']);
     }
 
-    public function test_blade_pages_still_render_without_touching_the_real_sdk(): void
+    public function test_users_and_attendance_pages_render_without_touching_the_real_sdk(): void
     {
         $this->app->instance(SdkEnvironment::class, new FakeSdkEnvironment('SDK problem (fake)'));
 
-        $this->get('/users')->assertOk()->assertSee('SDK problem (fake)');
+        $this->get('/users')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Users/Index')->where('problem', 'SDK problem (fake)'));
         $this->get('/attendance')->assertOk();
     }
 }

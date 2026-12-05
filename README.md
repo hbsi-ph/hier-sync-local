@@ -53,7 +53,7 @@ the network. More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Database | SQLite (WAL mode) |
 | Device access | ZKTeco Standalone SDK (`zkemkeeper.dll`) through a small .NET bridge (`bridge/zkbridge.exe`) |
 | Tests | PHPUnit 12 |
-| UI | Blade templates, plain CSS, Montserrat font |
+| UI | Vue 3 + Inertia + Tailwind 4 (Attendance is still a Blade page), Montserrat font |
 
 ## Prerequisites
 - Windows 10 or 11 (x64). The SDK is Windows only.

@@ -318,6 +318,7 @@ h2 { font-size: 16px; font-weight: 700; line-height: 1.3; }
 .note.lg { font-size: 13px; }
 .fcard { margin-bottom: 16px; }
 .fcard form { display: grid; gap: 16px; }
+.fcard { container-type: inline-size; }
 .lfilters { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); align-items: start; }
 .tcard { padding: 0; overflow: hidden; }
 .thead { padding: 16px 20px 12px; }
@@ -369,6 +370,27 @@ h2:focus { outline: none; box-shadow: none; }
 @keyframes tin { from { transform: translateY(8px); opacity: 0; } }
 @media (max-width: 859.98px) { .toast-region { right: 12px; left: 76px; width: auto; bottom: 12px; max-height: 40dvh; } }
 
+/* users page: filter row (follows the CARD width), employee cell, avatar, read-only fields, dialog status line */
+.ufilters { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (min-width: 520px) { .ufilters { grid-template-columns: minmax(160px, 260px) minmax(0, 1fr); } }
+.usertable td { vertical-align: middle; }
+.usertable td.dev { color: var(--muted); overflow-wrap: anywhere; }
+.usertable td.cardno { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.usertable th:last-child, .usertable td:last-child { text-align: right; }
+.usertable td.act { white-space: nowrap; }
+.usertable .muted { color: var(--muted); }
+.who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.who .wt { min-width: 0; }
+.who .nm { display: block; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; max-width: 34ch; }
+.who .en, .who .ds { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; max-width: 34ch; }
+.who .en { font-variant-numeric: tabular-nums; }
+.av { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 14px; border: 1px solid var(--line); }
+.field input[readonly] { background: var(--surface-2); cursor: progress; }
+.field input[readonly]:hover { border-color: var(--border); }
+.dlg-body .dlg-sub { margin-top: -12px; }
+.dstat { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; font-weight: 600; color: var(--info-fg); background: var(--info-bg); padding: 8px 12px; border-radius: var(--radius-sm); }
+.dstat .i { width: 16px; height: 16px; margin-top: 2px; }
+
 /* dialog */
 dialog { --dlg-top: clamp(16px, 8dvh, 72px); margin: var(--dlg-top) auto auto; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - var(--dlg-top) - 16px - var(--toast-h, 0px)); box-shadow: 0 8px 32px var(--shadow-color); }
 dialog[open] { display: flex; flex-direction: column; }
@@ -387,7 +409,7 @@ dialog form, dialog .dform { display: flex; flex-direction: column; min-height: 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .btn, .iconbtn, .sw .track .knob, .field input, .field select { border: 1px solid ButtonText; }
     .field [aria-invalid='true'] { outline: 2px solid Highlight; }
-    .pill { border-color: CanvasText; }
+    .pill { border-color: CanvasText; } .av { border-color: CanvasText; } .dstat { border: 1px solid CanvasText; }
     .tscroll:focus-visible { outline: 3px solid Highlight; }
     .notes .msgbox { border: 1px solid CanvasText; } .sw input:checked + .knob { background: Highlight; }
     /* Keep the wordmark and the current page visible when the sidebar background is dropped. */

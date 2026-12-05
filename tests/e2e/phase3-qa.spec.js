@@ -214,7 +214,7 @@ test('table at 720x560: scroll region is keyboard reachable and long text wraps'
     await expect(region).toBeFocused();
     expect(await region.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
     await page.keyboard.press('ArrowRight');
-    expect(await region.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(() => region.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
     const s = await noScroll(page);
     expect(s.sw).toBeLessThanOrEqual(s.cw);
     const msgBox = await page.locator('.logtable tbody tr').first().locator('td').last().boundingBox();

@@ -1,6 +1,6 @@
-# Internal API (Devices page)
+# Internal API (Devices, Users and the other pages)
 
-The endpoints the Devices page uses on the local Laravel server. They are internal: the only client is the app's own
+The endpoints the app's Vue pages use on the local Laravel server (Devices first, then Settings, Payroll Sync, Sync logs and [Users](#users)). They are internal: the only client is the app's own
 Vue page, inside the Electron window, on a random loopback port. For the Hier Payroll HTTP contract see
 [PUSH-API.md](PUSH-API.md).
 
@@ -190,7 +190,7 @@ checks that the sender is the app's own page (`trusted(event)`); an untrusted se
 | `clearPassword()` | `{ok}` | Deletes the saved password file. | Yes (Remove password) |
 | `testConnection()` | `{ok, message}` | Runs `logs:push --test` with the saved settings and saved password. | Yes (Test connection) |
 | `pushNow()` | `{ok, message}` | Runs a push. | No (unused) |
-| `pushRange(from, to)` | `{ok, message}` | Pushes a date range (`YYYY-MM-DD`, validated in `main.js`). | No (Payroll Sync page, still Blade) |
+| `pushRange(from, to)` | `{ok, message}` | Pushes a date range (`YYYY-MM-DD`, validated in `main.js`). | No (Payroll Sync page) |
 
 The password rule: the password goes page, then `window.hierSync.setPassword`, then Electron `safeStorage`, then the
 `HIER_PUSH_PASSWORD` environment variable of the `artisan` child. It is a plain Vue `ref`, not part of the form data, so it
@@ -290,6 +290,91 @@ The route `sync.retry-rejected` (`POST /payroll-sync/retry-rejected`, now 404), 
 returns no per-record results ([PUSH-API.md](PUSH-API.md)). A dead `$rejected` variable and its ", N rejected by the server"
 message branch remain in `LogPusher::push()` (follow-up, not changed). `POST /payroll-sync` (`sync.save`) stays: Settings
 uses it.
+
+## Users
+Source: `app/Http/Controllers/UserController.php`, `app/Http/Requests/UserFilterRequest.php`, `UserUpdateRequest.php`,
+`resources/js/Pages/Users/Index.vue`, `Components/UserTable.vue`, `Components/EditUserDialog.vue`, `utils/users.js`,
+`utils/filters.js`. Tests: `tests/Feature/UsersPageTest.php`, `UserUpdateTest.php`, `UserEnabledTest.php`;
+`tests/js/usersPage.spec.js`; `tests/e2e/users.spec.js`, `users-qa.spec.js`.
+
+### Page: `GET /users` (route `users.index`, Inertia component `Users/Index`)
+All props are lazy (partial reload works). `flash`, `appVersion` and `errors` are shared.
+| Prop | Type | Notes |
+|---|---|---|
+| `users` | `{data, current_page, last_page, per_page, total, prev_url, next_url}` | 50 per page (`per_page: 50`). `data` items: `{id, enroll_number, name, display_name, shown_name, card_number, enabled, device_id, device_name}`. `name` is as stored on the device; `display_name` and `card_number` are `null` when empty; `shown_name` is the display name, else the name, else `''`; `enabled` is a boolean. Order: device, enroll number (numeric), then id (stable paging). `prev_url` and `next_url` are relative (`/users?page=3&device_id=7&q=jane`), built from the whitelisted filters only, `page` left out for page 1, `null` at the ends. |
+| `filters` | `{device_id, q}` | The applied, valid filters as strings or `null` (`device_id` normalised, `q` trimmed). A rejected raw value is never echoed. |
+| `options` | `{devices}` | `[{id, name}]` ordered by name. |
+| `problem` | string or null | `SdkEnvironment::problem()`. |
+| `sdkRegistered` | bool | Passed by this controller (it is not a shared prop). |
+
+### Filter parameters (`UserFilterRequest`)
+| Param | Rule |
+|---|---|
+| `device_id` | nullable integer, 1 or more, must exist in `devices`. Leading zeros are normalised (`007` is device 7). |
+| `q` | nullable string, at most 100 characters (counted in characters, after trimming). Blank or whitespace only counts as absent. |
+| `page` | Not validated (see below). |
+
+Search matches `name`, `display_name`, `enroll_number` and `card_number` with `LIKE ? ESCAPE '\'`; `\`, `%` and `_` are
+escaped, so they match literally. Letter case is ignored for ASCII only (SQLite). Both filters combine with AND. A search of
+`0` is applied like any other text. Unknown parameters are ignored.
+
+Messages (bag `filters`): `device_id` for every failing rule, arrays included: "Choose a device from the list."; `q` for
+a too long text or an array: "Search text can be up to 100 characters."
+
+Invalid filters behave as on Sync logs: HTTP 302, never a 500, to a relative `/users?` plus only the valid,
+non-errored filters (order `device_id`, `q`; `page` dropped; the Referer is never used), errors nested under the bag
+name (`props.errors.filters.device_id` and `.q`). One hop, no loop. A junk `page` (`abc`, `0`, `-3`, `1.5`, an array)
+redirects to page 1 with the filters and no error; a page past the end (also a huge number) redirects to the last page; an
+empty result goes to `/users`. The page reads `props.errors.filters` on load and after each visit, shows the message
+under the field and focuses the first invalid field.
+
+### `PUT /users/{user}` (route `users.update`): write a user to the device
+Validated by `UserUpdateRequest` (error bag `user`, nested as `props.errors.user.name|card_number|enabled`); only its own
+helpers feed the controller, so extra fields are ignored. An Inertia `PUT` is answered with `back()` (303; 302 otherwise).
+An unknown or non-numeric id is a 404.
+| Field | Rule |
+|---|---|
+| `name` | nullable string, at most 60 characters: "Enter a name of up to 60 characters." Blank or whitespace means leave the name alone. The device gets the first 24 characters. A name of `0` is a name. |
+| `card_number` | nullable, digits only, 1 to 10 (`digits_between`): "Enter 1 to 10 digits, or leave it empty to clear the card." (also for arrays, decimals, signs and non-Latin digits). Blank, null, absent or all zeros (`0`, `0000000000`) clear the card: the device gets `''` and the stored card becomes `null`; the duplicate check is skipped. |
+| `enabled` | nullable boolean (`true`, `false`, `1`, `0`, `"1"`, `"0"`). Absent, `null` and blank mean leave the device state alone (`setUser` gets `null`). Anything else (`maybe`, `on`, `2`, arrays) is a field error with Laravel's default boolean message. The Vue form always sends `true` or `false`. |
+
+- **Duplicate card:** checked in the Form Request (`after` hook) before any device call. The card is compared numerically
+  (leading zeros stripped) with the other users of the same device (`007` equals `7`, `42` equals `0042`, `7` is not `70`;
+  the same card on another device or the user's own card is fine). It is returned only as a field error on `card_number`
+  (bag `user`): "Card N is already assigned to another user on this device." (N as typed). No device call, no `SyncLog`, no
+  flash.
+- **Success:** the write runs inside the request through `ZkemClient`. `flash.ok` is "Updated #7 on Door." or, when the device
+  keeps a shorter name, `Updated #7. The device stores "X"; the full name is kept in this app.` `SyncLog` rows (type
+  `settings`): "User #7 enabled on the device." or "disabled", and the "Device stores ... kept in this app." note.
+- **Device failure** (connect or write): `flash.error` with the exception message, the database unchanged, no `SyncLog`,
+  never a 500. A flash error is a successful Inertia visit, so the page checks `flash.error` before it closes the dialog.
+- **Partial write:** the device write worked but the local update failed: `flash.error` "Saved to the device, but this app
+  could not update its copy. Pull users to refresh." No `SyncLog`.
+- **How long a request can take:** the write blocks the single-threaded local server. A host or port that cannot be reached
+  fails after at most 3 seconds (the TCP probe in `ZkemClient::connect()`). If the terminal accepts the connection and then
+  stalls there is no limit in the app (`shell_exec` without a timeout, no SDK timeout in the bridge, `max_execution_time=0`);
+  the SDK is said to block a minute or more. A normal save is a few seconds. Not measured on hardware. The page sets no client
+  timeout; it shows "Saving to device…" and, after about 8 seconds, "Still waiting for the device…".
+
+### Users page behaviour
+- Saving uses the Inertia `PUT` (`useForm`, `errorBag: 'user'`), not the background actions API.
+- During the save the dialog is locked: fields read-only, Esc, **Cancel** and a second submit are ignored.
+- The dialog is filled again from the clicked row on every open; **Cancel** drops edits. After a failure the typed values stay.
+- Card input is filtered to digits as the user types, pastes or composes text (`maxlength=10`).
+- If the saved row leaves the current list, focus moves to the "User list" heading and the status line announces the count.
+
+### Removed
+The Blade view `resources/views/users/index.blade.php`. The route names stay.
+
+### Known limitations (Users)
+- The write is synchronous: the whole app waits while the terminal answers, and a stalled terminal has no time limit.
+- Search ignores case for A to Z only.
+- A cleared card is stored as `null`: the bridge (`ReadCard` in `bridge/ZkBridge.cs`) turns a read-back of exactly `0` into an
+  empty card, for saves and for pulls. A differently padded zero (for example `0000000000`) would not be mapped and would be
+  stored as it is; the real terminal has not been checked for this (manual check M-02 in
+  [TESTING.md](TESTING.md#manual-hardware-checklist-users-not-verified-yet)).
+- Creating and deleting users, bulk changes and administrator rights are not supported.
+- The real write (name, card, enabled, truncation) has not been run on a terminal.
 
 ## `GET /devices/{device}/status`
 Reachability probe: `{"connected": true|false}`. It opens a TCP connection to the device with a 1 second timeout. It

@@ -17,11 +17,14 @@ const props = defineProps({
     form: Boolean,
     returnFocus: { type: [Object, Function], default: null }, // element or () => element
     describedby: String,
+    subtitle: String, // a muted line under the title; also the dialog's description unless `describedby` is given
 });
 const emit = defineEmits(['update:modelValue', 'submit', 'closed']);
 
 const el = ref(null);
-const titleId = `dlg-${useId()}`;
+const uid = useId();
+const titleId = `dlg-${uid}`;
+const subId = `dlg-${uid}-sub`;
 const toasts = useToasts();
 let opener = null;
 
@@ -94,10 +97,11 @@ defineExpose({ close, el });
 </script>
 
 <template>
-    <dialog ref="el" :aria-labelledby="titleId" :aria-describedby="describedby" @cancel="onCancel" @close="onClose" @keydown="onKeydown">
+    <dialog ref="el" :aria-labelledby="titleId" :aria-describedby="describedby ?? (subtitle ? subId : undefined)" @cancel="onCancel" @close="onClose" @keydown="onKeydown">
         <component :is="form ? 'form' : 'div'" class="dform" novalidate @submit="onSubmit">
             <div class="dlg-body">
                 <h2 :id="titleId">{{ title }}</h2>
+                <p v-if="subtitle" :id="subId" class="lead dlg-sub">{{ subtitle }}</p>
                 <slot />
             </div>
             <div class="dlg-foot"><slot name="footer" /></div>

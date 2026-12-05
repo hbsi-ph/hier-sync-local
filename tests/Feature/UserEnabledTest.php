@@ -157,7 +157,7 @@ class UserEnabledTest extends TestCase
         $user = $this->user(true);
         $spy = $this->fakeDevice();
 
-        $this->put(route('users.update', $user), ['card_number' => '12345', 'enabled' => 'maybe'])->assertSessionHasErrors('enabled');
+        $this->put(route('users.update', $user), ['card_number' => '12345', 'enabled' => 'maybe'])->assertSessionHasErrors('enabled', null, 'user');
 
         $this->assertSame([], $spy->calls);
         $this->assertTrue($user->fresh()->enabled);
