@@ -33,6 +33,19 @@ Then `npm run dist` builds the installer with the same version in its name.
   password and test the connection."
 - Validation errors of the two cards are kept apart (Inertia error bags `payroll` and `autoSync`), so an error on one
   card never shows on the other. See [docs/INTERNAL-API.md](docs/INTERNAL-API.md#settings).
+- **New Payroll Sync and Sync logs pages** (third part of the interface redesign), built with Vue 3 and Inertia like
+  Devices and Settings. Only Users and Attendance still have the old look. Payroll Sync has a three-part strip (Last
+  push, Unsent records, Last result), notes (push not set up, last result with the next retry, records waiting for a
+  serial number) and the **Push by date range** card. Sync logs has a strip, filters (device, type, level, from, to
+  with **Filter** and **Reset**), a table that scrolls inside its card, and paging. Details:
+  [docs/USER-GUIDE.md](docs/USER-GUIDE.md#payroll-sync).
+- **Sync logs filters are checked.** A bad date (for example 2026-02-30), a reversed range, an unknown or removed
+  device, type or level now shows a friendly message under the field and keeps the other filters, instead of an error
+  page. A page number that is too high or not a number goes to the nearest real page. The same applies to
+  Export CSV. See [docs/INTERNAL-API.md](docs/INTERNAL-API.md#payroll-sync-and-sync-logs).
+- **Push range form checks** the dates before sending and shows inline errors ("Pick a start or end date.", "The start
+  date is after the end date.", "Enter a complete date."), a "Sending..." busy state, and refreshes the numbers without
+  reloading the page.
 
 ### Changed
 - **URL and username are required only when push is on.** With push off you can clear them (and save). A URL that is not
@@ -42,10 +55,19 @@ Then `npm run dist` builds the installer with the same version in its name.
   60." (push interval) and "Enter a whole number from 5 to 1440." (auto-sync interval).
 - The message after saving the auto-sync card is now "Device auto-sync settings saved."
 - Settings is now an in-app link in the menu (no full page load from Devices).
+- **Export CSV** follows the filters you applied (not only the page you see) and neutralises cells that look like
+  spreadsheet formulas: text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`.
+- **Sync logs times** show the day, month, year and time ("5 Dec 2026, 14:03:09") and the Asia/Manila zone is named in
+  the column header.
+- The Payroll Sync and Sync logs menu items are in-app links (no full page load between the four new pages).
 
 ### Removed
 - The old Blade Settings page (`resources/views/settings/index.blade.php`). The route `settings.index` stays and now
   renders the Vue page.
+- The **rejected records** banner, list and **Retry rejected** button on Payroll Sync, the route `sync.retry-rejected`,
+  and `LogPusher::retryRejected()` and `rejectedCount()`. The push code never recorded rejected rows (Hier Payroll
+  returns no per-record results), so they never showed anything. Push behaviour is unchanged.
+- The Blade views `resources/views/sync/index.blade.php` and `resources/views/sync-logs/index.blade.php`.
 
 ## [1.4.0] - 2026-12-05
 

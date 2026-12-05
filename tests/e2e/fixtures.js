@@ -70,3 +70,121 @@ export function setSettings(values) {
     }
 }
 export const resetSettings = () => setSettings(DEFAULT_SETTINGS);
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Phase 3 helpers (Payroll Sync and Sync logs). All of them write to the SCRATCH database only.
+   --------------------------------------------------------------------------------------------------------------- */
+function withDb(fn) {
+    const db = new DatabaseSync(SCRATCH_DB);
+    try {
+        return fn(db);
+    } finally {
+        db.close();
+    }
+}
+const wall = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}`;
+/** A Manila wall-clock string (what the app stores) for `ms` epoch milliseconds. */
+export const manilaWall = (ms) => wall(new Date(ms + 8 * 3600e3));
+
+const LOG_TEMPLATES = [
+    ['push', 'success', 'Main entrance', 'CJDE204860123', 142, 1830, 'Pushed 142 records to Hier Payroll.'],
+    ['device_sync', 'success', 'Main entrance', 'CJDE204860123', 87, 4210, 'Pulled 87 logs from the device.'],
+    ['device_sync', 'info', 'Main entrance', 'CJDE204860123', 0, 960, 'No new logs on the device.'],
+    ['push', 'error', 'Back office', null, null, 410, 'Unknown device.'],
+    ['pull_users', 'warning', 'Back office', null, 0, 2890, 'The device returned no users.'],
+    ['test', 'success', null, null, null, 240, 'Connection OK. Credentials accepted.'],
+    ['skipped', 'info', null, null, null, null, 'Push skipped: no password is saved on this PC.'],
+    ['settings', 'info', null, null, null, null, 'Payroll sync settings saved.'],
+];
+
+/**
+ * Insert `count` extra sync log rows (newest first by id), prefixed "E2E " in the message so `removeSeededLogs`
+ * can take them out again. The newest row can carry hostile text (`options.hostile`).
+ */
+export function seedSyncLogs(count, { hostile = false, startMinutesAgo = 5 } = {}) {
+    withDb((db) => {
+        const deviceIds = Object.fromEntries(db.prepare('SELECT id, name FROM devices').all().map((d) => [d.name, d.id]));
+        const insert = db.prepare('INSERT INTO sync_logs (type, level, device_id, device_name, device_serial, message, records, duration_ms, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
+        const now = Date.now();
+        for (let i = count - 1; i >= 0; i--) {
+            const t = LOG_TEMPLATES[i % LOG_TEMPLATES.length];
+            const name = t[2] === 'Back office' ? 'Back office' : t[2];
+            const message = hostile && i === 0 ? `E2E =cmd|'/C calc'!A0 <b>not bold</b> ${'ABCDEFGHIJ'.repeat(60)}` : `E2E ${t[6]} #${i + 1}`;
+            insert.run(t[0], t[1], name ? deviceIds[name] ?? null : null, name, t[3], message, t[4], t[5], manilaWall(now - (startMinutesAgo + i * 90) * 60000));
+        }
+    });
+}
+export const removeSeededLogs = () => withDb((db) => db.exec("DELETE FROM sync_logs WHERE message LIKE 'E2E %'"));
+
+/** Empty the log table; returns the function that puts the rows back. */
+export function emptySyncLogs() {
+    return withDb((db) => {
+        const rows = db.prepare('SELECT * FROM sync_logs').all();
+        db.exec('DELETE FROM sync_logs');
+        return () => withDb((d) => {
+            for (const r of rows) {
+                const cols = Object.keys(r);
+                d.prepare(`INSERT INTO sync_logs (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((c) => r[c]));
+            }
+        });
+    });
+}
+
+/** Unsent attendance rows: `main` for Main entrance (has a serial), `noSerial` for Back office (waiting for a serial). */
+export function seedAttendance({ main = 0, noSerial = 0 } = {}) {
+    withDb((db) => {
+        const id = (name) => db.prepare('SELECT id FROM devices WHERE name = ?').get(name)?.id;
+        const insert = db.prepare("INSERT INTO attendance_logs (device_id, enroll_number, punched_at, verify_mode, in_out_mode, work_code, created_at, updated_at) VALUES (?,?,?,?,?,?,datetime('now'),datetime('now'))");
+        const base = Date.now() - 3600e3;
+        for (let i = 0; i < main; i++) insert.run(id('Main entrance'), `E2E${i}`, manilaWall(base - i * 60000), 1, 0, 0);
+        for (let i = 0; i < noSerial; i++) insert.run(id('Back office'), `E2B${i}`, manilaWall(base - i * 60000), 1, 0, 0);
+    });
+}
+export const removeSeededAttendance = () => withDb((db) => db.exec("DELETE FROM attendance_logs WHERE enroll_number LIKE 'E2E%' OR enroll_number LIKE 'E2B%'"));
+
+/** Last push state shown on Payroll Sync (`ok` null = never run). Times are relative to now. */
+export function setLastPush({ ok = null, message = null, minutesAgo = 5, retryInMinutes = null } = {}) {
+    withDb((db) => {
+        const put = db.prepare('INSERT INTO settings ("key", "value") VALUES (?, ?) ON CONFLICT("key") DO UPDATE SET "value" = excluded."value"');
+        const del = db.prepare('DELETE FROM settings WHERE "key" = ?');
+        for (const k of ['push_last_at', 'push_last_ok', 'push_last_message', 'push_next_attempt_at']) del.run(k);
+        if (ok === null) return;
+        put.run('push_last_at', manilaWall(Date.now() - minutesAgo * 60000));
+        put.run('push_last_ok', ok ? '1' : '0');
+        if (message) put.run('push_last_message', message);
+        if (retryInMinutes !== null) put.run('push_next_attempt_at', String(Math.floor(Date.now() / 1000) + retryInMinutes * 60));
+    });
+}
+export const resetLastPush = () => setLastPush({ ok: null });
+
+/** Mock `window.hierSync.pushRange` before the page scripts run. `window.__bridge` records calls and sets the next answer. */
+export async function installPushBridge(page, { delay = 0 } = {}) {
+    await page.addInitScript((ms) => {
+        const state = { calls: [], next: { ok: true, message: 'Pushed 38 records for 2 devices.' }, throwNext: false };
+        window.__bridge = state;
+        window.hierSync = {
+            pushRange: async (from, to) => {
+                state.calls.push([from, to]);
+                if (ms) await new Promise((r) => setTimeout(r, ms));
+                if (state.throwNext) throw new Error('Internal bridge error: ipcMain handler failed at main.js:412');
+                return state.next;
+            },
+        };
+    }, delay);
+}
+
+/**
+ * Put the sync log table back to the three rows the global setup seeds (earlier specs add rows of their own: device
+ * actions, settings saves). Sync logs tests count rows, so they start from this baseline.
+ */
+export function resetSyncLogsToBaseline() {
+    withDb((db) => {
+        db.exec('DELETE FROM sync_logs');
+        const id = (like) => db.prepare('SELECT id FROM devices WHERE name LIKE ?').get(like)?.id ?? null;
+        const insert = db.prepare('INSERT INTO sync_logs (type, level, reason, device_id, device_name, message, records, created_at) VALUES (?,?,?,?,?,?,?,?)');
+        const ago = (min) => manilaWall(Date.now() - min * 60000);
+        insert.run('push', 'success', null, id('Main entrance'), 'Main entrance', 'Pushed 37 records.', 37, ago(20));
+        insert.run('push', 'error', null, id('Warehouse gate%'), 'Warehouse gate', 'Payroll rejected the batch because the employee code was not found. '.repeat(3), 0, ago(45));
+        insert.run('push', 'error', 'not_registered', id('Back office'), 'Back office', 'Unknown device.', 0, ago(120));
+    });
+}

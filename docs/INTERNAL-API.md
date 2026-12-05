@@ -170,10 +170,10 @@ saved.` Errors go to the error bag `autoSync`.
 ### Error bags
 The two forms use the Inertia error bags `payroll` and `autoSync`, so an error on one card (for example on `enabled`)
 never shows on the other. The bag name is set in the Form Request (`$errorBag`) and in the Vue `useForm` post
-(`errorBag`). The shape of the `errors` prop depends on the request header `X-Inertia-Error-Bag`:
-- With the header (the Inertia client sends it when `errorBag` is set, as the Settings page does), the errors arrive **flat**:
-  `errors = { url: "Enter the website address." }`.
-- Without the header the errors are **nested** under the bag name: `errors = { payroll: { url: "..." } }`.
+(`errorBag`). The server **always nests** the errors under the bag name, with or without the `X-Inertia-Error-Bag` header:
+`props.errors = { payroll: { url: "Enter the website address." } }` (the server only unwraps the default bag). Only the
+Inertia client flattens them, and only for `useForm` visits that name the bag (as the Settings page does), so
+`form.errors.url` is a plain string in the component.
 
 An error on a key that has no field on the page (for example `enabled`) is shown as an error toast.
 
@@ -200,6 +200,96 @@ input allows 512 characters. `testConnection()` uses the settings already saved,
 Save order on **Save settings**: if a password was typed, `setPassword` runs first. If it fails, an error toast shows
 and nothing is posted. If it succeeds and the `POST /payroll-sync` then fails validation, the toast "Password saved. Other
 settings were not saved yet." shows.
+
+## Payroll Sync and Sync logs
+Source: `SyncSettingsController::index`, `SyncLogController`, `SyncLogFilterRequest`, `routes/web.php`,
+`resources/js/Pages/PayrollSync/Index.vue`, `resources/js/Pages/SyncLogs/Index.vue`, `electron/main.js`. Tests:
+`tests/Feature/PayrollSyncPageTest.php`, `SyncLogsPageTest.php`, `LogPushTest.php`; `tests/js/{syncLogsUtils,pushRange,payrollSyncPage,syncLogsPage}.spec.js`;
+`tests/e2e/{payroll-sync,sync-logs}.spec.js`.
+
+### Page: `GET /payroll-sync` (route `sync.index`, Inertia component `PayrollSync/Index`)
+Props are lazy (partial reload works). `flash`, `appVersion` and `errors` are shared. No secret is sent.
+
+| Prop | Type | Notes |
+|---|---|---|
+| `interval` | int 1 to 60 | `LogPusher::intervalMinutes()`. |
+| `push` | `{enabled, configured}` | Same rule as the Devices `payroll` prop: `configured` = valid normalized URL and a non-blank username. |
+| `last` | `{at, ok, message, nextAttemptAt}` | `at`: ISO 8601 with `+08:00` or `null`. `ok`: `true` for `'1'`, `false` for `'0'`, `null` when never run. `message`: string or `null`. `nextAttemptAt`: ISO string only when the last push failed (`push_last_ok === '0'`) and the retry time is in the future, else `null`. |
+| `unsent` | int | `LogPusher::unsentCount()`: attendance rows with no `sent_at` and no `push_error`. |
+| `waitingForSerial` | int | `LogPusher::waitingForSerialCount()`: unsent rows whose device has no serial number yet. |
+
+The page asks for `last`, `unsent`, `waitingForSerial`, `push` and `interval` again after a range push and when the window
+regains focus (not while a push is running).
+
+### Push range (Electron bridge)
+The range form uses only `window.hierSync.pushRange(from, to)` (see [Electron bridge](#electron-bridge-windowhiersync)). It
+returns `{ok, message}`. `electron/main.js` accepts dates matching `YYYY-MM-DD` and answers:
+- "Not allowed." for an untrusted sender;
+- "Pick a start or end date." when both are empty;
+- "Invalid date." for a malformed value;
+- "A push is already running. Try again in a moment." when a push is in progress.
+
+One date alone means no limit on the other side. The page shows a success toast for `ok`, an info toast for "Push to Hier
+Payroll is turned off.", and an error toast for any other `ok: false` or a rejected call. It checks the range itself first
+and shows these messages inline (not as toasts): "Pick a start or end date.", "The start date is after the end date." and,
+for a half-typed date, "Enter a complete date." Without the bridge the form is hidden and the page says "Open this page in
+the Hier Sync Local desktop app to push logs."
+
+### Page: `GET /sync-logs` (route `sync-logs.index`, Inertia component `SyncLogs/Index`)
+| Prop | Type | Notes |
+|---|---|---|
+| `logs` | `{data, current_page, last_page, per_page, total, prev_url, next_url}` | 50 per page (`per_page: 50`), newest first. `data` items: `{id, time, type, type_label, level, device_name, device_serial, records, duration_ms, message}`; `time` is ISO 8601 `+08:00`. `prev_url` and `next_url` are relative paths such as `/sync-logs?page=3&level=error` built from the whitelisted filters only; `page` is left out for page 1; `null` at the ends. |
+| `filters` | `{device_id, type, level, from, to}` | The applied, valid filters as strings or `null` (`device_id` normalised, for example `"7"`). A rejected raw value is never echoed (field `null` plus an error). |
+| `options` | `{devices, types, levels}` | `devices`: `[{id, name}]` by name; `types`: `[{value, label}]` (push, device_sync, pull_users, test, settings, skipped); `levels`: success, error, warning, info. |
+| `retention` | int | 30 (days). |
+| `stats` | `{errors24h, pushed24h}` | Error entries in the last 24 hours; records pushed successfully in the last 24 hours. |
+
+### Filter parameters and validation (`SyncLogFilterRequest`, shared by the page and the export)
+| Param | Rule |
+|---|---|
+| `device_id` | integer, 1 or more, must exist in `devices`. |
+| `type` | string, one of the known type keys. |
+| `level` | string, one of `success`, `error`, `warning`, `info`. |
+| `from`, `to` | `YYYY-MM-DD` and a real calendar date (2026-02-30, 0000-00-00, 99999-01-01 and datetimes are rejected). `to` before `from` is an error on `to`; it is checked only when both dates are individually valid; equal dates are valid; one date alone is valid. |
+
+Blank values (`from=%20`) count as absent, arrays fail validation, unknown extra parameters are ignored. Messages:
+- Bad date: "Enter a valid date, for example 2026-12-05."
+- End before start: "The end date can't be before the start date."
+- "Choose a device from the list." / "Choose a type from the list." / "Choose a level from the list." (for every failing rule, also an unknown or deleted device in an old bookmark).
+
+### Invalid filters, `page` and the `filters` error bag
+- **Invalid filter** (page or export): HTTP 302, never a 500. The redirect goes to a **relative** `/sync-logs?` plus only the
+  valid, non-errored filters, in the order `device_id`, `type`, `level`, `from`, `to`; `page` is dropped; the Referer is
+  never used. Errors are in the error bag `filters`. The target holds no invalid key, so it loads normally (one hop, no
+  loop). Example: `?device_id=999&type=push&from=garbage&to=2026-12-01` goes to `/sync-logs?type=push&to=2026-12-01`.
+  (Laravel sends the `Location` header as an absolute same-origin URL; the path is as above.)
+- **`page`** is not part of the validation. A junk value (`abc`, `0`, `-3`, `1.5`, an array) redirects to the filters URL
+  without `page` and without an error. A page past the end (also a huge number) redirects to the last page (page 1 when
+  there is nothing). The export ignores `page`.
+- **Error shape:** the server **always nests** validation errors under the bag name, for example
+  `props.errors.filters.from`, with or without the `X-Inertia-Error-Bag` header (the server only unwraps the default bag).
+  The Inertia client flattens them only for `useForm` visits that name the bag. The Sync logs page reads
+  `props.errors.filters` on load and after each response, and keeps a flat read only as a fallback. It shows the message
+  under the field and focuses the first invalid field.
+
+### Export: `GET /sync-logs/export` (route `sync-logs.export`)
+Downloads `sync-logs-YYYYMMDD-HHMMSS.csv` (`Content-Type: text/csv`) with the same filters and the same validation as the
+page, covering every matching row (no paging). Invalid filters redirect to `/sync-logs` as above, with the message. The page
+builds the link from the **applied** filters (`props.filters`, empty keys and `page` omitted), so it changes only after
+**Filter**. It is a plain `<a download>`; there is no bridge method (see the manual check in [TESTING.md](TESTING.md)).
+- Columns: `Time,Type,Level,Device,Serial,Records,"Duration ms",Message` (`fputcsv` quotes the header cell with a space;
+  it parses to the same name). `Time` is `Y-m-d H:i:s` in the app timezone; `Level` is lowercase.
+- **Formula neutralisation:** a text cell (Time, Type, Level, Device, Serial, Message) that starts with `=`, `+`, `-`, `@`,
+  a tab or a carriage return gets a `'` prefix, so a spreadsheet does not run it. Records and Duration stay numeric or
+  blank. Quoting follows RFC 4180 (explicit empty escape character, no PHP 8.4 deprecation text); there is no BOM.
+
+### Removed
+The route `sync.retry-rejected` (`POST /payroll-sync/retry-rejected`, now 404), `SyncSettingsController::retryRejected`,
+`LogPusher::retryRejected()` and `rejectedCount()`, the rejected-records banner and list, and the Blade views
+`sync/index.blade.php` and `sync-logs/index.blade.php`. The push code never recorded rejected rows, because Hier Payroll
+returns no per-record results ([PUSH-API.md](PUSH-API.md)). A dead `$rejected` variable and its ", N rejected by the server"
+message branch remain in `LogPusher::push()` (follow-up, not changed). `POST /payroll-sync` (`sync.save`) stays: Settings
+uses it.
 
 ## `GET /devices/{device}/status`
 Reachability probe: `{"connected": true|false}`. It opens a TCP connection to the device with a 1 second timeout. It

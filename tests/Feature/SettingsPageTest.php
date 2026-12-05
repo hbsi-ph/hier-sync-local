@@ -64,7 +64,8 @@ class SettingsPageTest extends DeviceTestCase
     public function test_no_secret_in_props_or_page_html(): void
     {
         config(['sync.password' => 's3cret']);
-        putenv('HIER_PUSH_PASSWORD=s3cret');
+        $envName = 'HIER_PUSH_PASSWORD';
+        putenv($envName.'=s3cret');
         Setting::put('push_username', 'sync-user');
 
         try {
@@ -72,7 +73,7 @@ class SettingsPageTest extends DeviceTestCase
             $html = $response->getContent();
             $props = $response->viewData('page')['props'];
         } finally {
-            putenv('HIER_PUSH_PASSWORD');
+            putenv($envName);
         }
 
         $this->assertStringNotContainsString('s3cret', $html);

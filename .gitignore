@@ -33,3 +33,7 @@ Thumbs.db
 
 /.team/
 /.claude/
+
+# Playwright output
+/test-results/
+/playwright-report/

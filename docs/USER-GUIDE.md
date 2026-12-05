@@ -1,4 +1,4 @@
-# User guide: Devices and Settings
+# User guide: Devices, Settings, Payroll Sync and Sync logs
 
 For the people who use Hier Sync Local to pull attendance from ZKTeco terminals and send it to Hier Payroll. Technical
 details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -6,10 +6,10 @@ details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITEC
 ## The menu on the left
 Six links, in this order: **Devices**, **Users**, **Attendance**, **Payroll Sync**, **Sync logs**, **Settings**.
 
-**Devices** and **Settings** have the new design. The other four pages (**Users**, **Attendance**, **Payroll Sync**, **Sync
-logs**) keep their old look and open with a full page load, so the screen blinks when you switch to or from them. They
-will be redesigned one at a time. On the new pages a narrow window (under 860
-pixels wide) turns the menu into a slim strip of icons; hover or Tab to an icon to see its name. The four older pages show
+**Devices**, **Settings**, **Payroll Sync** and **Sync logs** have the new design. The other two pages (**Users** and
+**Attendance**) keep their old look and open with a full page load, so the screen blinks when you switch to or from
+them. They will be redesigned one at a time. On the new pages a narrow window (under 860
+pixels wide) turns the menu into a slim strip of icons; hover or Tab to an icon to see its name. The two older pages show
 the menu as a row of links across the top instead. The version number is at
 the bottom of the menu.
 
@@ -145,7 +145,7 @@ A repeat of the same error does not stack. A long toast is cut after two lines; 
 On **Settings**, in the Device auto-sync card (see [Settings](#settings)). The Devices page only shows a read-only summary and the per-device switches.
 
 ### Why do the other pages look different?
-Only Devices and Settings are redesigned so far (see "The menu on the left").
+Only Users and Attendance still have the old design (see "The menu on the left").
 
 ## Settings
 Open **Settings** from the menu. It has two cards. Each card has its own save button (**Save settings** and **Save auto-sync
@@ -207,6 +207,95 @@ never shows it. To change it, type a new one and save. To delete it, press **Rem
 
 #### What if I change the URL or username?
 Saving settings clears any waiting time left by earlier failed pushes, so the next push runs without waiting.
+
+## Payroll Sync
+Open **Payroll Sync** from the menu. It shows what has been sent to Hier Payroll and lets you send a range of dates by hand.
+
+- **Top line:** with push on and set up, "Sends today's attendance logs (and any unsent older ones) to Hier Payroll
+  automatically every N minutes." If push is on but not set up it says "Automatic push is not set up." If push is off it
+  says "Automatic push is off." with an **Open Settings** link.
+- **Last push:** when the last push ran (for example "5 min ago"; hover or Tab to the time for the exact time), or "Never".
+- **Unsent records:** how many attendance records are still waiting to be sent.
+- **Last result:** **OK**, **Failed** or **Not run yet**, in words and an icon, not only colour. Below, a note shows the
+  message from the last push. After a failure it adds "Next retry in about N minutes. No record is lost; they stay queued
+  in order."
+- **Notes:** a yellow note when push is not set up (with **Open Settings**), and one when records are waiting for a
+  serial number (with **Open Devices**).
+- **Push by date range** (desktop app only): choose **From** and **To**, then **Push range**.
+  - It sends every log punched between the two dates, **both days included**, and it **sends again** records that were
+    already sent.
+  - Leave one date empty for no limit on that side (only From: everything from that day on; only To: everything up to
+    that day). You cannot leave both empty.
+  - While it works the button says "Sending..." and cannot be pressed again. When it finishes a message appears at the
+    bottom right and the numbers above refresh by themselves.
+  - Mistakes are shown under the dates: "Pick a start or end date.", "The start date is after the end date." and, if a
+    date is only half typed, "Enter a complete date." Nothing is sent until they are fixed.
+  - If push is off the message is "Push to Hier Payroll is turned off." If an automatic push is running at that moment you
+    see "A push is already running. Try again in a moment."
+- **"Open this page in the Hier Sync Local desktop app to push logs."** replaces the range form when the page is opened in a
+  normal web browser. Open it in the Hier Sync Local window.
+- The page refreshes when you come back to the window (about every 10 seconds at most), except while a range push runs.
+
+## Sync logs
+Open **Sync logs** from the menu. It is the history of what the app did: pushes to Hier Payroll, device syncs, user pulls,
+connection tests, setting changes and skipped runs. Entries are kept for **30 days** and then deleted. Times show the
+day, month, year and time in **Asia/Manila** time ("5 Dec 2026, 14:03:09"; the column is headed "Time (Asia/Manila)").
+
+- **Strip at the top:** **Entries** (the total; **Matching entries** when a filter is applied), **Records pushed (24 h)** and
+  **Errors (24 h)**.
+- **Table columns:** Time, Type, Level, Device (with its serial), Records (with how long it took) and Message. 50 entries
+  per page, newest first. On a narrow window the table scrolls sideways inside its card.
+- **Types:** *Push to payroll*, *Device sync*, *Pull users*, *Connection test*, *Settings* and *Skipped* (a push run that did
+  not start, for example because the password is missing or the app is waiting before a retry).
+- **Levels:** *Success* (it worked), *Error* (it failed), *Warning* (skipped or needs attention) and *Info* (a note, such as
+  a setting change). Each level has a word and an icon.
+
+### Filters
+Choose a **Device**, **Type** and **Level**, and optionally **From** and **To** dates, then press **Filter**. Nothing is
+filtered until you press **Filter** (or Enter). **Reset** (shown only while a filter is applied) clears every filter and
+puts you back on the first page. Paging keeps the filters.
+
+If a filter is wrong the page shows a message under the field and keeps the other filters:
+- "Enter a valid date, for example 2026-12-05." (an impossible date such as 30 February counts too)
+- "The end date can't be before the start date."
+- "Enter a complete date." (a date that is only partly typed; nothing is sent)
+- "Choose a device from the list." (also when a bookmarked device was removed), "Choose a type from the list.", "Choose a level from the list."
+
+A page number that is too high or not a number takes you to the nearest real page.
+
+### Export CSV
+**Export CSV** (top right) downloads a spreadsheet file of **every entry that matches the filters you applied**, not only the
+page you see. The link changes only after you press **Filter**. Text that starts with `=`, `+`, `-` or `@` is saved with a
+leading `'` so a spreadsheet shows it as text instead of running it as a formula. The columns are Time, Type, Level,
+Device, Serial, Records, Duration ms and Message.
+
+### Payroll Sync and Sync logs FAQ
+
+#### What does "Unsent records" mean?
+Attendance records pulled from a device that Hier Payroll has not accepted yet. The automatic push sends them, together
+with today's records, on the push interval. Records that older versions set aside after a rejection are not counted.
+
+#### Why are some records waiting for a serial number?
+Hier Payroll identifies a device by its serial number. A device added here has no serial until you press **Test** on its
+card (**Devices**, **More actions**, **Test**) or pull its logs. Until then its records wait, and Payroll Sync says "N records
+are waiting because their device has no serial number yet." They are sent after the serial is known and the device is
+registered in Hier Payroll.
+
+#### Does a date-range push send records twice?
+Yes, it re-sends records that were already sent, and it is meant for fixing gaps. It covers both end dates. The automatic
+push already re-sends today's records every time, so Hier Payroll is expected to ignore a record it already has, but this
+has not been confirmed (an open question in [PUSH-API.md](PUSH-API.md)).
+
+#### Why does the page say "Open this page in the Hier Sync Local desktop app"?
+The range push goes through the desktop app. In a normal web browser the form is hidden.
+
+#### Why is there no "Retry rejected" button any more?
+Hier Payroll does not report which single records it refuses, so the app never recorded rejected records and the old list
+and button never had anything to show. Failed pushes are retried automatically (the wait grows 2, 4, 8, 16 then 30 minutes).
+
+#### The times look different from my PC clock
+All times in Sync logs are Asia/Manila. Entries written by older versions in UTC read 8 hours earlier until they are
+deleted after 30 days.
 
 ## Keyboard and accessibility
 - A **Skip to main content** link is the first Tab stop.

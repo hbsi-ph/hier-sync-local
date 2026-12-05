@@ -30,20 +30,20 @@
 ## Laravel app
 | Area | Files |
 |---|---|
-| Pages | Devices and Settings (Vue + Inertia, `resources/js/Pages/Devices/Index.vue`, `resources/js/Pages/Settings/Index.vue`); Users, Attendance, Payroll Sync, Sync logs (Blade, `resources/views/*`). Routes in `routes/web.php` |
+| Pages | Devices, Settings, Payroll Sync and Sync logs (Vue + Inertia, `resources/js/Pages/<Name>/Index.vue`); Users and Attendance (Blade, `resources/views/*`). Routes in `routes/web.php` |
 | Controllers | `DeviceController`, `DeviceActionController`, `UserController`, `AttendanceController`, `SyncSettingsController`, `SyncLogController` |
 | Services | `ZkemClient` (device bridge), `LogSyncer` (pull logs), `LogPusher` (push to payroll), `DeviceActionRunner` (runs one device action), `DeviceActionStore` (action state), `DeviceSyncLock` (per-device lock), `DeviceActionLauncher` and `DetachedProcessSpawner` (start `devices:run`), `SdkEnvironment` (SDK registration check) |
 | Commands | `devices:auto-sync`, `devices:run` (internal, one device action), `logs:push` (`--force --test --batch --scheduled --from --to --json`) |
 | Models | `Device`, `DeviceUser`, `AttendanceLog`, `Setting`, `SyncLog` |
 
 ## Frontend (Vue, Inertia, Vite)
-- The **Devices** and **Settings** pages are Vue 3 (`<script setup>`, plain JavaScript) pages rendered through Inertia 3.
-  Laravel returns `Inertia::render('Devices/Index', props)` and `Inertia::render('Settings/Index', props)`; props are listed in [INTERNAL-API.md](INTERNAL-API.md). `resources/views/app.blade.php`
+- The **Devices**, **Settings**, **Payroll Sync** and **Sync logs** pages are Vue 3 (`<script setup>`, plain JavaScript) pages rendered through Inertia 3.
+  Laravel returns `Inertia::render('Devices/Index', props)` and `Inertia::render('Settings/Index', props)` (likewise `PayrollSync/Index` and `SyncLogs/Index`); props are listed in [INTERNAL-API.md](INTERNAL-API.md). `resources/views/app.blade.php`
   is the root view and `HandleInertiaRequests` shares `flash`, `appVersion` and `errors`.
 - Tailwind 4 and Vite 8 build one entry (`resources/js/app.js`) into `public/build`. The page is client-rendered
   (`INERTIA_SSR_ENABLED=false`). Fonts come from `public/fonts`; nothing loads from the internet.
 - The app shell (`resources/js/layouts/AppShell.vue`) is the sidebar with six links, the skip link, toasts and the tooltip.
-  Devices and Settings are Vue (Inertia links, no full page load between them); the other four pages are still Blade with
+  Devices, Settings, Payroll Sync and Sync logs are Vue (Inertia links, no full page load between them); the other two pages (Users, Attendance) are still Blade with
   their own layout, so moving to or from them is a full page load (plain `<a>` links).
 - The Settings page keeps the payroll password out of Laravel: it goes only to Electron through `window.hierSync` (see
   [INTERNAL-API.md](INTERNAL-API.md#settings)), and its two forms use separate Inertia error bags.

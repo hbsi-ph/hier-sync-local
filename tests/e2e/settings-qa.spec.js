@@ -240,7 +240,7 @@ test('plain browser: no password UI, fallback visible, axe clean, tab order skip
     expect(await axeViolations(page)).toEqual([]);
 });
 
-test('Blade pages still render and link to the Vue Settings page', async ({ page }) => {
+test('Blade and Vue pages (Users, Attendance, Payroll Sync, Sync logs) render and link to the Vue Settings page', async ({ page }) => {
     for (const path of ['/payroll-sync', '/sync-logs', '/users', '/attendance', '/devices']) {
         const res = await page.goto(path);
         expect(res.status(), path).toBe(200);

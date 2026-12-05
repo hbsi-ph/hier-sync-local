@@ -11,13 +11,13 @@ import { useInertiaFeedback } from '../Composables/useInertiaFeedback';
 const page = usePage();
 useInertiaFeedback(page.props.flash);
 
-// Devices and Settings are Inertia pages. The others are Blade pages: plain links, full page loads.
+// Devices, Payroll Sync, Sync logs and Settings are Inertia pages. Users and Attendance are Blade pages: plain links, full page loads.
 const items = [
     { href: '/devices', label: 'Devices', icon: 'cpu', inertia: true },
     { href: '/users', label: 'Users', icon: 'users' },
     { href: '/attendance', label: 'Attendance', icon: 'list' },
-    { href: '/payroll-sync', label: 'Payroll Sync', icon: 'sync' },
-    { href: '/sync-logs', label: 'Sync logs', icon: 'file' },
+    { href: '/payroll-sync', label: 'Payroll Sync', icon: 'sync', inertia: true },
+    { href: '/sync-logs', label: 'Sync logs', icon: 'file', inertia: true },
     { href: '/settings', label: 'Settings', icon: 'settings', inertia: true },
 ];
 const isActive = (href) => page.url === href || page.url.startsWith(`${href}/`) || page.url.startsWith(`${href}?`);

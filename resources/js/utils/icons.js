@@ -19,5 +19,10 @@ export const ICONS = {
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
     send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    xc: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>',
+    filter: '<path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/>',
+    chev: '<path d="m6 9 6 6 6-6"/>',
+    left: '<path d="M19 12H5m6-6-6 6 6 6"/>',
+    right: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     spin: '<path d="M21 12a9 9 0 1 1-6.2-8.55"/>',
 };

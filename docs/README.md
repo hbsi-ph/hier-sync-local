@@ -5,7 +5,7 @@ terminals and pushes the attendance to Hier Payroll.
 
 | Document | What is in it |
 |---|---|
-| [USER-GUIDE.md](USER-GUIDE.md) | The Devices and Settings pages for users: Device link vs Payroll link, statuses, busy states, FAQ, accessibility |
+| [USER-GUIDE.md](USER-GUIDE.md) | The Devices, Settings, Payroll Sync and Sync logs pages for users: Device link vs Payroll link, statuses, busy states, FAQ, accessibility |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Setup (Node, `npm ci`, `npm run build`), running the app, environment variables, staging, building the installer, versioning and releases |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the pieces fit: Electron shell, Laravel, device bridge, data model, background jobs |
 | [INTERNAL-API.md](INTERNAL-API.md) | The Devices page's server API: Inertia props, form validation, the device actions API, known limitations |
@@ -25,7 +25,9 @@ For AI-assisted work, project rules live in `.claude/rules/` and are linked from
 2. **Settings:** enter the Hier Payroll website URL, username and password, set the push interval, turn push on,
    press **Save settings**, then **Test connection** (it tests the saved settings). See
    [USER-GUIDE.md](USER-GUIDE.md#settings).
-3. **Payroll Sync:** shows when the last push ran, how many logs are unsent, and lets you push a date range.
-4. **Sync logs:** the history of pushes, device syncs, user pulls, tests and setting changes (kept for 30 days).
+3. **Payroll Sync:** shows when the last push ran, how many logs are unsent, and lets you push a date range (both days
+   included, already-sent records are sent again). See [USER-GUIDE.md](USER-GUIDE.md#payroll-sync).
+4. **Sync logs:** the history of pushes, device syncs, user pulls, tests and setting changes (kept for 30 days), with
+   filters and **Export CSV**. See [USER-GUIDE.md](USER-GUIDE.md#sync-logs).
 5. A device must be registered in Hier Payroll (by serial number) before its logs are accepted. Otherwise its card says
    **Not registered in Hier Payroll**: register the serial there and the next push goes through.

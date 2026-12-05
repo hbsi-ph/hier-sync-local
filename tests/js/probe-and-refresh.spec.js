@@ -50,6 +50,23 @@ describe('useConnectionProbe', () => {
 });
 
 describe('useWindowRefresh', () => {
+    it('reloads the given `only` props by default (Payroll Sync) and devices/stats when none are given', async () => {
+        const { router } = await import('@inertiajs/vue3');
+        const spy = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        let t = 0;
+        const run = (opts) => {
+            const sc = effectScope();
+            const api = sc.run(() => useWindowRefresh({ ...opts, now: () => t }));
+            t += REFRESH_THROTTLE_MS;
+            api.refresh();
+            sc.stop();
+        };
+        run({ only: ['last', 'unsent'] });
+        expect(spy).toHaveBeenLastCalledWith({ only: ['last', 'unsent'] });
+        run({});
+        expect(spy).toHaveBeenLastCalledWith({ only: ['devices', 'stats'] });
+    });
+
     let scope;
     let clock;
     beforeEach(() => { clock = 100000; });
@@ -85,6 +102,19 @@ describe('useWindowRefresh', () => {
         api.refresh();
         expect(reload).not.toHaveBeenCalled();
         activePolls.value = 0;
+        api.refresh();
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('is skipped while the page says so (skip predicate), and the skipped call does not use up the throttle', () => {
+        let skipping = true;
+        const reload = vi.fn();
+        scope = effectScope();
+        const api = scope.run(() => useWindowRefresh({ reload, skip: () => skipping, now: () => clock }));
+        clock += REFRESH_THROTTLE_MS * 2;
+        api.refresh();
+        expect(reload).not.toHaveBeenCalled();
+        skipping = false;
         api.refresh();
         expect(reload).toHaveBeenCalledTimes(1);
     });

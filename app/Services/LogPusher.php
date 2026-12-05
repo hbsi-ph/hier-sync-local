@@ -13,11 +13,9 @@ use Illuminate\Support\Str;
  * Pushes unsent attendance logs to Hier Payroll, oldest first, in batches.
  *
  * Contract (POST {url}{sync.path}; connection check: GET {url}{sync.status_path}, HTTP Basic Auth, JSON):
- *   request : { installation_id, logs: [ { ref, device_serial, enroll_number, punched_at,
- *               verify_mode, in_out_mode, work_code } ] }          (punched_at = device local time, Y-m-d H:i:s)
- *   response: { accepted: [ref, ...], rejected: [ { ref, reason } ] }   (2xx)
- * Only refs listed in "accepted" are marked sent. "rejected" rows are parked (push_error) so they
- * do not block the queue. Anything else stays unsent and is retried with backoff.
+ *   request : { deviceSerial, logs: [ { enrollNumber, punchedAt, inOutMode, verifyMode?, workCode? } ] }
+ *   response: 2xx with `success` not false = the whole batch is accepted.
+ * Full contract: .claude/rules/payroll-push-contract.md. Anything else stays unsent and is retried with backoff.
  */
 class LogPusher
 {
@@ -32,15 +30,10 @@ class LogPusher
         return $id;
     }
 
-    /** Rows waiting to be sent (excludes rejected ones). */
+    /** Rows waiting to be sent (excludes parked rows that carry a push_error). */
     public function unsentCount(): int
     {
         return AttendanceLog::whereNull('sent_at')->whereNull('push_error')->count();
-    }
-
-    public function rejectedCount(): int
-    {
-        return AttendanceLog::whereNull('sent_at')->whereNotNull('push_error')->count();
     }
 
     /** Unsent rows whose device has no serial number yet; they cannot be identified on the server. */
@@ -49,11 +42,6 @@ class LogPusher
         return AttendanceLog::whereNull('sent_at')->whereNull('push_error')
             ->whereHas('device', fn (Builder $q) => $q->whereNull('serial_number')->orWhere('serial_number', ''))
             ->count();
-    }
-
-    public function retryRejected(): int
-    {
-        return AttendanceLog::whereNull('sent_at')->whereNotNull('push_error')->update(['push_error' => null]);
     }
 
     /** Validates a base URL: https only (plain http only in a local environment), no embedded credentials. */

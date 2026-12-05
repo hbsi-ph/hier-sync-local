@@ -10,6 +10,7 @@ const props = defineProps({
     label: { type: String, required: true },
     hint: String,
     error: String,
+    invalid: Boolean, // aria-invalid without an own message (a shared error element lives outside the field)
     required: Boolean,
     type: { type: String, default: 'text' },
     inputmode: String,
@@ -29,7 +30,8 @@ const input = ref(null);
 // Error first, then the hint, then outside ids, so a screen reader reads what is wrong before the help text.
 const described = computed(() => [props.error ? `${id.value}-e` : null, props.hint ? `${id.value}-h` : null, props.describedby].filter(Boolean).join(' ') || undefined);
 
-defineExpose({ focus: () => input.value?.focus(), id });
+// badInput: a half-typed date reports an empty value but `validity.badInput === true`.
+defineExpose({ focus: () => input.value?.focus(), badInput: () => input.value?.validity?.badInput === true, id });
 </script>
 
 <template>
@@ -53,7 +55,7 @@ defineExpose({ focus: () => input.value?.focus(), id });
             :step="step"
             :maxlength="maxlength"
             :aria-required="required ? 'true' : undefined"
-            :aria-invalid="error ? 'true' : undefined"
+            :aria-invalid="error || invalid ? 'true' : undefined"
             :aria-describedby="described"
         >
         <slot name="after" />

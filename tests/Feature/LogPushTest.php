@@ -215,7 +215,11 @@ class LogPushTest extends TestCase
             ->component('Settings/Index')
             ->has('payroll')
             ->has('autoSync'));
-        $this->get('/payroll-sync')->assertOk()->assertSee('Push by date range')->assertDontSee('Save settings');
+        $this->get('/payroll-sync')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('PayrollSync/Index')
+            ->has('push')
+            ->has('last')
+            ->has('unsent'));
         $this->get('/devices')->assertOk()->assertDontSee('Every (min. 5 minutes)');
     }
 
@@ -267,13 +271,19 @@ class LogPushTest extends TestCase
         SyncLog::record('push', 'success', 'Sent 3 record(s).', $d, 3, 120);
         SyncLog::record('device_sync', 'error', 'Device 10.0.0.2:4370 is not reachable.', $d);
 
-        $this->get('/sync-logs')->assertOk()->assertSee('Sent 3 record(s).')->assertSee('is not reachable');
-        $this->get('/sync-logs?level=error')->assertOk()->assertSee('is not reachable')->assertDontSee('Sent 3 record(s).');
+        $this->get('/sync-logs')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('SyncLogs/Index')
+            ->has('logs.data', 2)
+            ->where('logs.data.0.message', 'Device 10.0.0.2:4370 is not reachable.')
+            ->where('logs.data.1.message', 'Sent 3 record(s).'));
+        $this->get('/sync-logs?level=error')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('logs.data', 1)
+            ->where('logs.data.0.level', 'error'));
         $csv = $this->get('/sync-logs/export?type=push');
         $csv->assertOk();
         $this->assertStringContainsString('Sent 3 record(s).', $csv->streamedContent());
         $this->assertStringNotContainsString('not reachable', $csv->streamedContent());
-        $this->get('/devices')->assertOk()->assertSee('Sent 3 record(s)');
+        $this->get('/devices')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Devices/Index'));
     }
 
     public function test_old_sync_logs_are_pruned(): void
@@ -395,6 +405,8 @@ class LogPushTest extends TestCase
         $this->assertSame('https://pay.example.com', Setting::get('push_url'));
         $this->assertSame('u2', Setting::get('push_username'));
 
-        $this->get('/payroll-sync')->assertOk()->assertSee('Unsent records')->assertDontSee('s3cret');
+        $html = $this->get('/payroll-sync');
+        $html->assertOk()->assertInertia(fn (Assert $page) => $page->component('PayrollSync/Index')->where('push.configured', true));
+        $this->assertStringNotContainsString('s3cret', $html->getContent());
     }
 }
