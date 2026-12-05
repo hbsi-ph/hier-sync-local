@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DeviceAction;
 use App\Models\Device;
 use App\Models\DeviceUser;
 use App\Models\SyncLog;
+use App\Services\DeviceActionRunner;
 use App\Services\ZkemClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -115,6 +117,12 @@ class UserEnabledTest extends TestCase
         $this->assertSame(1, SyncLog::where('type', 'settings')->where('message', 'like', '%kept in this app%')->count());
     }
 
+    /** The Devices page now pulls users through the action runner (background command), not a route. */
+    private function pullUsers(Device $device): void
+    {
+        app(DeviceActionRunner::class)->run($device, DeviceAction::SyncUsers);
+    }
+
     public function test_a_pull_keeps_the_full_name_until_the_device_name_changes(): void
     {
         $user = $this->user(true);
@@ -123,12 +131,12 @@ class UserEnabledTest extends TestCase
         $row = fn (string $name) => ['enroll_number' => '7', 'name' => $name, 'card_number' => '12345', 'privilege' => 0, 'enabled' => true];
 
         $spy->deviceUsers = [$row('LACAMBRA')];
-        $this->post(route('devices.sync-users', $user->device));
+        $this->pullUsers($user->device);
         $this->assertSame('LACAMBRA, jhon', $user->fresh()->shown_name);
 
         // Renamed on the terminal itself: the device wins and the stale full name is dropped.
         $spy->deviceUsers = [$row('OTHER')];
-        $this->post(route('devices.sync-users', $user->device));
+        $this->pullUsers($user->device);
         $this->assertSame('OTHER', $user->fresh()->shown_name);
         $this->assertNull($user->fresh()->display_name);
     }
@@ -149,7 +157,7 @@ class UserEnabledTest extends TestCase
         $user = $this->user(true);
         $spy = $this->fakeDevice();
 
-        $this->put(route('users.update', $user), ['card_number' => '12345', 'enabled' => 'maybe'])->assertSessionHasErrors('enabled');
+        $this->put(route('users.update', $user), ['card_number' => '12345', 'enabled' => 'maybe'])->assertSessionHasErrors('enabled', null, 'user');
 
         $this->assertSame([], $spy->calls);
         $this->assertTrue($user->fresh()->enabled);
