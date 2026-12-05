@@ -162,6 +162,6 @@ class DeviceHardeningTest extends DeviceTestCase
         $this->app->instance(SdkEnvironment::class, new FakeSdkEnvironment('SDK problem (fake)'));
 
         $this->get('/users')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Users/Index')->where('problem', 'SDK problem (fake)'));
-        $this->get('/attendance')->assertOk();
+        $this->get('/attendance')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Attendance/Index')->where('logs.total', 0));
     }
 }

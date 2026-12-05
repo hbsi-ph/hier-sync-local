@@ -33,7 +33,7 @@ the network. More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Features
 - **Devices:** add terminals by IP, port and machine number; live connected check; read the serial number; pull logs
   and users; set the device clock.
-- **Attendance:** browse and filter punches by device, enroll number and date; export to CSV. Re-pulling never
+- **Attendance:** browse and filter punches by device, exact enroll number and date; export the filtered rows to CSV (UTF-8 with BOM, formula-safe). Re-pulling never
   creates duplicates.
 - **Users:** users pulled from each device, with search; edit a card number or name and write it back to the device.
 - **Auto sync:** pulls new logs from the devices in the background on an interval (minimum 5 minutes).
@@ -53,7 +53,7 @@ the network. More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Database | SQLite (WAL mode) |
 | Device access | ZKTeco Standalone SDK (`zkemkeeper.dll`) through a small .NET bridge (`bridge/zkbridge.exe`) |
 | Tests | PHPUnit 12 |
-| UI | Vue 3 + Inertia + Tailwind 4 (Attendance is still a Blade page), Montserrat font |
+| UI | Vue 3 + Inertia + Tailwind 4 (every page), Montserrat font |
 
 ## Prerequisites
 - Windows 10 or 11 (x64). The SDK is Windows only.

@@ -256,17 +256,51 @@ let tray;
 let quitting = false;
 let notifiedTray = false;
 
-const SPLASH =`<!doctype html><meta charset="utf-8"><title>Hier Sync Local</title>
+/** A bundled brand logo (copied under electron/ because only electron/** ships) as a data URI, or '' if unreadable. */
+function splashLogo(file) {
+    try {
+        return 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(__dirname, file)).toString('base64');
+    } catch {
+        return '';
+    }
+}
+
+/**
+ * The page shown while the database migrates and PHP starts. A self-contained data: page (no network, no fonts to
+ * load), using the app's colours: navy in dark mode, Mist in light mode. The slow-start note appears by CSS alone
+ * after 8 s, and the spinner stops under prefers-reduced-motion.
+ */
+function buildSplash() {
+    const dark = splashLogo('splash-logo-dark.svg');
+    const light = splashLogo('splash-logo-light.svg');
+    const version = app.getVersion();
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Hier Sync Local</title>
+<meta name="color-scheme" content="light dark">
 <style>
+  :root{color-scheme:light dark;--bg:#F5F6F8;--text:#212735;--muted:#566074;--ring-track:rgba(33,39,53,.15);--ring:#212735}
+  @media (prefers-color-scheme:dark){:root{--bg:#151A24;--text:#F1F4F9;--muted:#A3ADC2;--ring-track:rgba(241,244,249,.18);--ring:#15DD58}}
   html,body{height:100%;margin:0}
-  body{display:grid;place-items:center;background:#212735;color:#fff;font:600 15px "Montserrat","Segoe UI",sans-serif}
-  .box{text-align:center}
-  .ring{width:46px;height:46px;margin:0 auto 18px;border:4px solid rgba(255,255,255,.15);border-top-color:#15DD58;border-radius:50%;animation:s 0.9s linear infinite}
-  h1{margin:0 0 6px;font-size:22px;font-weight:900;letter-spacing:-.01em}
-  p{margin:0;color:#9aa4b8;font-weight:500}
-  @keyframes s{to{transform:rotate(360deg)}}
+  body{display:grid;place-items:center;background:var(--bg);color:var(--text);font:500 15px/1.5 "Montserrat","Segoe UI",system-ui,sans-serif}
+  main{display:grid;justify-items:center;gap:20px;padding:24px;text-align:center}
+  .logo{width:min(220px,50vw);height:auto;display:block}
+  .logo.on-dark{display:none}
+  @media (prefers-color-scheme:dark){.logo.on-light{display:none}.logo.on-dark{display:block}}
+  .ring{width:36px;height:36px;box-sizing:border-box;border:4px solid var(--ring-track);border-top-color:var(--ring);border-radius:50%;animation:spin .9s linear infinite}
+  .status{margin:0;font-weight:600}
+  .slow,.version{margin:0;color:var(--muted);font-size:13px}
+  .slow{opacity:0;animation:show .4s ease-out 8s forwards}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes show{to{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.ring{animation:none;border-top-color:var(--ring-track);border-right-color:var(--ring)}.slow{animation-duration:1ms}}
 </style>
-<div class="box"><div class="ring"></div><h1>Hier Sync Local</h1><p>Starting up…</p></div>`;
+<main role="status" aria-live="polite">
+  ${light ? `<img class="logo on-light" src="${light}" alt="Hier Sync">` : ''}${dark ? `<img class="logo on-dark" src="${dark}" alt="Hier Sync">` : ''}
+  <div class="ring" aria-hidden="true"></div>
+  <p class="status">Starting up…</p>
+  <p class="slow">Still starting. The first launch after an update can take a little longer.</p>
+  <p class="version">Version ${version}</p>
+</main></html>`;
+}
 
 async function createWindow() {
     win = new BrowserWindow({
@@ -289,7 +323,7 @@ async function createWindow() {
     win.setMaximizable(false);
     win.on('maximize', () => win.unmaximize());
     // Show a splash right away: migrating the database and starting PHP takes several seconds.
-    win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(SPLASH));
+    win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(buildSplash()));
     win.once('ready-to-show', () => { if (!startHidden) win.show(); });
 
     // Windows/Electron can leave the page without keyboard focus (inputs show but won't accept typing),
@@ -362,6 +396,11 @@ function createTray() {
     tray.on('click', showWindow);
     tray.on('right-click', () => tray.popUpContextMenu(menu()));
 }
+
+// Windows names toast notifications after the app's user model id. The installed app uses the appId from package.json
+// (the same id the installer puts on its shortcut, so the toast shows "Hier Sync Local" and its icon). Without this the
+// header reads "electron.app.Electron". In development there is no installed shortcut, so use the plain product name.
+app.setAppUserModelId(app.isPackaged ? 'com.hierpayroll.hiersynclocal' : 'Hier Sync Local');
 
 if (!app.requestSingleInstanceLock()) {
     // Another copy is already running (possibly hidden in the tray): it will show its window.

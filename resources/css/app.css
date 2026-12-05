@@ -419,3 +419,18 @@ dialog form, dialog .dform { display: flex; flex-direction: column; min-height: 
     .side nav a[aria-current='page'] { color: HighlightText; background: Highlight; text-decoration: underline; outline: 2px solid var(--side-strong); outline-offset: -2px; }
     .side nav a[aria-current='page']::before { background: HighlightText; }
 }
+
+/* attendance page: four filters in one row (follows the CARD width), export block, punch table */
+.afilters { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+@container (min-width: 700px) { .afilters { grid-template-columns: minmax(150px, 1.3fr) minmax(130px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr); } }
+@container (max-width: 420px) { .afilters { grid-template-columns: minmax(0, 1fr); } }
+.head .export { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 100%; }
+.head .export .hint { text-align: right; }
+@media (max-width: 640px) { .head .export { align-items: flex-start; } .head .export .hint { text-align: left; } }
+.thead .hint { margin-top: 2px; }
+.atable { min-width: 740px; }
+.atable td { vertical-align: middle; }
+.atable td.emp { min-width: 12rem; }
+.atable td.emp .nm, .atable td.emp .en { overflow-wrap: anywhere; }
+.atable td.dvc { color: var(--muted); overflow-wrap: anywhere; min-width: 110px; }
+.atable .muted { color: var(--muted); }

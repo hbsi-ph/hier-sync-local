@@ -405,6 +405,33 @@ class SyncLogsPageTest extends DeviceTestCase
         $this->assertStringNotContainsString("''", implode('', $messages));
     }
 
+    public function test_export_neutralises_formulas_after_leading_whitespace_and_newlines(): void
+    {
+        foreach (['  =1+1', "\t=1", "\u{00A0}=1", "\nx", '  @SUM(A1)'] as $bad) {
+            $this->entry(['message' => $bad, 'device_name' => $bad]);
+        }
+        $this->entry(['message' => ' hello', 'device_name' => 'x@y']);
+
+        $csv = $this->get('/sync-logs/export')->streamedContent();
+
+        $stream = fopen('php://memory', 'w+');
+        fwrite($stream, $csv);
+        rewind($stream);
+        $rows = [];
+        while (($row = fgetcsv($stream, null, ',', '"', '')) !== false) {
+            $rows[] = $row;
+        }
+        array_shift($rows);
+        $messages = array_column($rows, 7);
+
+        foreach (['  =1+1', "\t=1", "\u{00A0}=1", "\nx", '  @SUM(A1)'] as $bad) {
+            $this->assertContains("'".$bad, $messages);
+        }
+        $this->assertContains(' hello', $messages);
+        $this->assertContains('x@y', array_column($rows, 3));
+        $this->assertStringStartsWith('Time,Type,Level,Device,Serial,Records,"Duration ms",Message'."\n", $csv);
+    }
+
     public function test_export_blank_numeric_cells_and_multibyte_text(): void
     {
         $this->entry(['message' => '打刻を送信しました', 'device_name' => '玄関', 'records' => null, 'duration_ms' => null]);

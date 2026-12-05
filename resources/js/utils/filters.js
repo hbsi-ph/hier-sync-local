@@ -1,5 +1,8 @@
 // Generic helpers shared by the filter pages (Sync logs, Users). Pure functions: no Vue, no DOM.
 
+/** Shown under a date field the browser reports as half typed (badInput). Shared by every page with date filters. */
+export const PARTIAL_DATE = 'Enter a complete date.';
+
 const isSet = (v) => v !== null && v !== undefined && String(v).trim() !== '';
 
 /** Only the known keys, trimmed, empty values dropped (keeps the URL clean and never sends `page`). */

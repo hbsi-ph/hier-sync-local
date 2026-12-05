@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SyncLogFilterRequest;
 use App\Models\Device;
 use App\Models\SyncLog;
+use App\Support\CsvSafe;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -76,26 +77,13 @@ class SyncLogController extends Controller
 
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
-            $this->csvRow($out, ['Time', 'Type', 'Level', 'Device', 'Serial', 'Records', 'Duration ms', 'Message']);
-            $query->lazy()->each(fn (SyncLog $l) => $this->csvRow($out, [
-                $this->safeCell($l->created_at?->toDateTimeString()), $this->safeCell($l->type_label), $this->safeCell($l->level),
-                $this->safeCell($l->device_name), $this->safeCell($l->device_serial),
-                $l->records, $l->duration_ms, $this->safeCell($l->message),
+            CsvSafe::put($out, ['Time', 'Type', 'Level', 'Device', 'Serial', 'Records', 'Duration ms', 'Message']);
+            $query->lazy()->each(fn (SyncLog $l) => CsvSafe::put($out, [
+                CsvSafe::cell($l->created_at?->toDateTimeString()), CsvSafe::cell($l->type_label), CsvSafe::cell($l->level),
+                CsvSafe::cell($l->device_name), CsvSafe::cell($l->device_serial),
+                $l->records, $l->duration_ms, CsvSafe::cell($l->message),
             ]));
             fclose($out);
         }, 'sync-logs-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
-    }
-
-    /** @param  resource  $out */
-    private function csvRow($out, array $row): void
-    {
-        // Explicit empty escape character: RFC 4180 quoting and no PHP 8.4 deprecation notice.
-        fputcsv($out, $row, ',', '"', '');
-    }
-
-    /** Neutralises spreadsheet formulas (=, +, -, @, tab, CR) in text that comes from devices and servers. */
-    private function safeCell(?string $value): ?string
-    {
-        return $value !== null && preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value;
     }
 }

@@ -30,27 +30,30 @@
 ## Laravel app
 | Area | Files |
 |---|---|
-| Pages | Devices, Users, Settings, Payroll Sync and Sync logs (Vue + Inertia, `resources/js/Pages/<Name>/Index.vue`); Attendance (Blade, `resources/views/attendance`). Routes in `routes/web.php` |
-| Form requests | `UserFilterRequest` and `UserUpdateRequest` (Users page filters and the user edit), `SyncLogFilterRequest` (Sync logs), the Devices and Settings requests in `app/Http/Requests` |
+| Pages | Devices, Users, Attendance, Settings, Payroll Sync and Sync logs, all Vue + Inertia (`resources/js/Pages/<Name>/Index.vue`). No Blade page remains: `resources/views` holds only `app.blade.php`, the Inertia root view. Routes in `routes/web.php` |
+| Form requests | `UserFilterRequest` and `UserUpdateRequest` (Users page filters and the user edit), `AttendanceFilterRequest` (Attendance page and export), `SyncLogFilterRequest` (Sync logs), the Devices and Settings requests in `app/Http/Requests` |
 | Controllers | `DeviceController`, `DeviceActionController`, `UserController`, `AttendanceController`, `SyncSettingsController`, `SyncLogController` |
 | Services | `ZkemClient` (device bridge), `LogSyncer` (pull logs), `LogPusher` (push to payroll), `DeviceActionRunner` (runs one device action), `DeviceActionStore` (action state), `DeviceSyncLock` (per-device lock), `DeviceActionLauncher` and `DetachedProcessSpawner` (start `devices:run`), `SdkEnvironment` (SDK registration check) |
 | Commands | `devices:auto-sync`, `devices:run` (internal, one device action), `logs:push` (`--force --test --batch --scheduled --from --to --json`) |
+| Support | `App\Support\CsvSafe` (formula-safe CSV cells and rows, used by the Attendance and Sync logs exports) |
 | Models | `Device`, `DeviceUser`, `AttendanceLog`, `Setting`, `SyncLog` |
 
 ## Frontend (Vue, Inertia, Vite)
-- The **Devices**, **Users**, **Settings**, **Payroll Sync** and **Sync logs** pages are Vue 3 (`<script setup>`, plain JavaScript) pages rendered through Inertia 3.
-  Laravel returns `Inertia::render('Devices/Index', props)` and `Inertia::render('Settings/Index', props)` (likewise `Users/Index`, `PayrollSync/Index` and `SyncLogs/Index`); props are listed in [INTERNAL-API.md](INTERNAL-API.md). `resources/views/app.blade.php`
+- The **Devices**, **Users**, **Attendance**, **Settings**, **Payroll Sync** and **Sync logs** pages are Vue 3 (`<script setup>`, plain JavaScript) pages rendered through Inertia 3.
+  Laravel returns `Inertia::render('Devices/Index', props)` and `Inertia::render('Settings/Index', props)` (likewise `Users/Index`, `Attendance/Index`, `PayrollSync/Index` and `SyncLogs/Index`); props are listed in [INTERNAL-API.md](INTERNAL-API.md). `resources/views/app.blade.php`
   is the root view and `HandleInertiaRequests` shares `flash`, `appVersion` and `errors`.
 - Tailwind 4 and Vite 8 build one entry (`resources/js/app.js`) into `public/build`. The page is client-rendered
   (`INERTIA_SSR_ENABLED=false`). Fonts come from `public/fonts`; nothing loads from the internet.
 - The app shell (`resources/js/layouts/AppShell.vue`) is the sidebar with six links, the skip link, toasts and the tooltip.
-  Devices, Users, Settings, Payroll Sync and Sync logs are Vue (Inertia links, no full page load between them); the last page (Attendance) is still Blade with
-  its own layout, so moving to or from it is a full page load (plain `<a>` link).
+  Every page is Vue and the sidebar links are Inertia links, so there is no full page load between pages.
 - The Settings page keeps the payroll password out of Laravel: it goes only to Electron through `window.hierSync` (see
   [INTERNAL-API.md](INTERNAL-API.md#settings)), and its two forms use separate Inertia error bags.
 - The Users page (`resources/js/Pages/Users/Index.vue`, with `Components/UserTable.vue` and `EditUserDialog.vue`) saves a user
   with an Inertia `PUT` that runs the device write inside the request, not through the background actions below. The
   request can wait on the terminal while the single-threaded server is busy (see [INTERNAL-API.md](INTERNAL-API.md#users)).
+- The Attendance page (`Pages/Attendance/Index.vue`, `Components/AttendanceTable.vue`) is read-only. Its **Export CSV** is a plain
+  download link to `/attendance/export` (streamed with `lazy()`, UTF-8 BOM, formula-safe through `CsvSafe`); see
+  [INTERNAL-API.md](INTERNAL-API.md#attendance).
 - Mutations use the Inertia router (flash and errors come back as props). The device action calls use `fetch`
   (`resources/js/utils/api.js`) because they are background JSON calls.
 - Details of the interface and how it is tested: [USER-GUIDE.md](USER-GUIDE.md), [DEVELOPMENT.md](DEVELOPMENT.md),
@@ -98,7 +101,7 @@ characters from the SDK.
 |---|---|
 | `devices` | Terminals: name, ip, port, machine number, **serial number**, auto-sync flags, last sync result |
 | `device_users` | Users pulled from each device (`enroll_number` is unique **per device**), card number, enabled |
-| `attendance_logs` | Punches: device, enroll number, `punched_at` (device local time), verify/in-out/work-code, `sent_at`, `push_error` |
+| `attendance_logs` | Punches: device, enroll number, `punched_at` (device local time, indexed), verify/in-out/work-code, `sent_at`, `push_error`. The `punched_at` index (migration `2026_12_05_000002`) is built on the first launch after the update, about 1 to 2 seconds on a year of data |
 | `settings` | Key/value configuration (`push_*`, `auto_sync_*`, `installation_id`, …) |
 | `sync_logs` | Activity history (type, level, device, message, records, duration, `reason`). Pruned after 30 days. `reason` is nullable and set by `LogPusher` on failed per-device push entries: `not_registered` (HTTP 404 "Unknown device.") or `failed` |
 

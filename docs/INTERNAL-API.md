@@ -279,8 +279,10 @@ builds the link from the **applied** filters (`props.filters`, empty keys and `p
 **Filter**. It is a plain `<a download>`; there is no bridge method (see the manual check in [TESTING.md](TESTING.md)).
 - Columns: `Time,Type,Level,Device,Serial,Records,"Duration ms",Message` (`fputcsv` quotes the header cell with a space;
   it parses to the same name). `Time` is `Y-m-d H:i:s` in the app timezone; `Level` is lowercase.
-- **Formula neutralisation:** a text cell (Time, Type, Level, Device, Serial, Message) that starts with `=`, `+`, `-`, `@`,
-  a tab or a carriage return gets a `'` prefix, so a spreadsheet does not run it. Records and Duration stay numeric or
+- **Formula neutralisation:** a text cell (Time, Type, Level, Device, Serial, Message) goes through `App\Support\CsvSafe::cell()`
+  (shared with the Attendance export, see [Attendance](#attendance)): it gets a `'` prefix when it starts with `=`, `+`, `-`, `@`,
+  a tab, a carriage return or a newline, or has only spaces, tabs, line breaks, NUL or a no-break space before one of `=+-@`,
+  so a spreadsheet does not run it. Records and Duration stay numeric or
   blank. Quoting follows RFC 4180 (explicit empty escape character, no PHP 8.4 deprecation text); there is no BOM.
 
 ### Removed
@@ -375,6 +377,103 @@ The Blade view `resources/views/users/index.blade.php`. The route names stay.
   [TESTING.md](TESTING.md#manual-hardware-checklist-users-not-verified-yet)).
 - Creating and deleting users, bulk changes and administrator rights are not supported.
 - The real write (name, card, enabled, truncation) has not been run on a terminal.
+
+## Attendance
+Source: `app/Http/Controllers/AttendanceController.php`, `app/Http/Requests/AttendanceFilterRequest.php`,
+`app/Support/CsvSafe.php`, `app/Models/AttendanceLog.php`, `resources/js/Pages/Attendance/Index.vue`,
+`Components/AttendanceTable.vue`, `utils/attendance.js`, `utils/filters.js`. Tests: `tests/Feature/AttendancePageTest.php`,
+`AttendanceExportTest.php`, `tests/Unit/CsvSafeTest.php`; `tests/js/attendancePage.spec.js`; `tests/e2e/attendance.spec.js`,
+`attendance-qa.spec.js`.
+
+### Page: `GET /attendance` (route `attendance.index`, Inertia component `Attendance/Index`)
+All props are lazy (partial reload works). `flash`, `appVersion` and `errors` are shared. The page is read-only.
+| Prop | Type | Notes |
+|---|---|---|
+| `logs` | `{data, current_page, last_page, per_page, total, prev_url, next_url}` | 50 per page (`per_page: 50`). Order `punched_at` desc, then `id` desc (stable paging). `data` items: `{id, enroll_number, name, punched_at, date_label, time_label, in_out_mode, in_out_label, in_out_kind, verify_label, device_id, device_name}`. `prev_url` and `next_url` are relative (`/attendance?page=3&device_id=7`), built from the whitelisted filters only, `page` left out for page 1, `null` at the ends. |
+| `filters` | `{device_id, enroll, from, to}` | The applied, valid filters as strings or `null`. A rejected raw value is never echoed. |
+| `options` | `{devices}` | `[{id, name}]` ordered by name. |
+| `exportUrl` | string | `/attendance/export`, plus `?device_id=..&enroll=..&from=..&to=..` for the valid filters only. Never carries `page`. |
+
+Row fields:
+- `punched_at` is ISO 8601 with the Manila offset (`2026-12-05T14:03:09+08:00`). `date_label` is `5 Dec 2026` and `time_label`
+  is `14:03:09` (24-hour). They are the terminal's clock, shown as stored.
+- `name` is the device user's display name, else the name, else `null` (empty and whitespace-only become `null`; the page shows
+  "Unknown"). It comes from a 1:1 left join on `device_users` by **device and enroll number**, so it is never matched by
+  enroll number alone, and no `DeviceUser` is loaded for the whole table.
+- `in_out_label` (`AttendanceLog::IN_OUT_MODES`): 0 "Check in", 1 "Check out", 2 "Break out", 3 "Break in", 4 "Overtime in",
+  5 "Overtime out"; any other mode is "Mode N" (for example "Mode 7"). `in_out_kind`: modes 0, 3, 4 are `in`; 1, 2, 5 are
+  `out`; anything else is `other`.
+- `verify_label` (`VERIFY_MODES`): Password, Fingerprint, Card, Face and combinations; an unknown mode shows its number.
+- The page costs 4 queries (count, rows, device eager load, device options), or 5 with a device filter (the `exists` check); a test allows at most 5.
+
+### Filter parameters (`AttendanceFilterRequest`, shared by the page and the export)
+| Param | Rule |
+|---|---|
+| `device_id` | nullable integer, 1 or more, must exist in `devices`. Leading zeros are normalised (`007` is device 7). |
+| `enroll` | nullable string, trimmed, at most 24 characters. Exact match (strict `!== null` checks, so `0` and `00` filter). Blank or whitespace only counts as absent. |
+| `from`, `to` | nullable `Y-m-d` and a real date (round trip, so `2026-02-30` and `0000-00-00` fail). Empty string counts as absent. Bounds use the start of the `from` day and the end of the `to` day in the app timezone (Asia/Manila), so both days are included. |
+| `to` before `from` | Only checked when both dates are valid on their own. Equal dates and a single date are fine. |
+| `page` | Not validated (see below). The export ignores it. |
+
+Messages (bag `filters`): `device_id` for every failing rule, arrays included: "Choose a device from the list."; `enroll`
+(too long or an array): "Enter up to 24 characters."; `from` and `to` (bad format, impossible date, array): "Enter a valid
+date, for example 2026-12-05."; `to` only, for a reversed range: "The end date can't be before the start date." The half-typed
+date message "Enter a complete date." is produced in the browser only (shared constant `PARTIAL_DATE` in `utils/filters.js`).
+
+Invalid filters behave as on Sync logs and Users: HTTP 302, never a 500, to a relative `/attendance?` plus only the valid,
+non-errored filters (order `device_id`, `enroll`, `from`, `to`; `page` dropped; the Referer is never used), errors nested
+under the bag name (`props.errors.filters.device_id|enroll|from|to`). One hop, no loop. For a reversed range the error is
+on `to`, `to` is dropped and a valid `from` still applies. A junk `page` (`abc`, `0`, `-3`, `1.5`, an array) redirects to the
+page without `page` and no error; a page past the end (also a huge number) redirects to the last page; an empty result
+goes to `/attendance` with the filters kept. The page reads `props.errors.filters` on load and after each visit, shows the
+message under the field and focuses the first invalid field.
+
+### Export: `GET /attendance/export` (route `attendance.export`)
+Same request class and the same filters as the page, covering every matching row (no paging), in page order (`punched_at`
+desc, `id` desc), streamed with `lazy()`. Invalid filters redirect to `/attendance` as above (the export never returns a CSV of
+unfiltered data).
+- **Response:** `Content-Type: text/csv; charset=UTF-8`, `Content-Disposition: attachment; filename=attendance-YYYYMMDD-HHMMSS.csv`
+  (Manila time).
+- **Body:** one UTF-8 byte-order mark (`EF BB BF`, written once before the header), then the header
+  `Device,"Enroll No",Name,"Punched At",Type,Verify` (`fputcsv` quotes the two cells with a space; parsed, the names are
+  exactly Device, Enroll No, Name, Punched At, Type, Verify), then one row per log. Punched At is `Y-m-d H:i:s`, unchanged.
+  Type uses the same labels as the page ("Check in", ..., "Mode N"). Zero matches: BOM and header only, HTTP 200.
+- **Quoting:** `CsvSafe::put()` calls `fputcsv($out, $row, ',', '"', '')` (explicit empty escape character, RFC 4180 quoting; no PHP
+  8.4 deprecation text). Commas, quotes and newlines are quoted.
+- **Formula neutralisation:** `CsvSafe::cell()` prefixes `'` to the text cells (Device, Enroll No, Name, Type, Verify) when the
+  value starts with `=`, `+`, `-`, `@`, a tab, a carriage return or a newline, or when only spaces, tabs, line breaks, NUL or
+  a no-break space come before one of `=`, `+`, `-`, `@`. It has a byte-level fallback so invalid UTF-8 cannot bypass the
+  rule. Full-width look-alikes (`＝`) are not escaped. The Sync logs export uses the same helper (it adds no BOM).
+- The page builds the link from the **applied** filters (`exportUrl`), so it changes only after **Filter**. It is a plain
+  `<a href download>`, never an Inertia visit; there is no bridge method and Electron has no `will-download` handler, so
+  Chromium's default Save dialog is expected (manual check X-07 in [TESTING.md](TESTING.md#manual-electron-checklist-not-verified-yet), not verified yet).
+
+### Index on `punched_at`
+Migration `2026_12_05_000002_add_punched_at_index_to_attendance_logs_table.php` adds `index('punched_at')` to
+`attendance_logs` (reversible, no data change). The page and the export sort by `punched_at`; in a QA benchmark with 700,000
+rows page 1 went from about 275 ms to under 1 ms. Migrations run at app start, so the first launch after the update builds
+the index, which takes about 1 to 2 seconds on a year of data.
+
+### Attendance page behaviour
+- Filtering is an Inertia GET visit (`preserveState`, `replace`); the form is rebuilt from `props.filters` after every response.
+- The sub line shows the filtered total. Empty states, in priority order: no devices ("No devices yet"), filters applied
+  ("No records match these filters"), otherwise "No records yet". Every visit sets a polite status line: "N records, page X of Y.",
+  "No records match these filters." or "No records yet."
+- The pager is the shared `Pagination` with `prev-label="Newer"` and `next-label="Older"` (defaults Previous and Next, so Sync
+  logs and Users are unchanged).
+- Type pill: `in` is a green pill with an arrow-in icon, `out` a neutral pill with an arrow-out icon, `other` a neutral pill with
+  an info icon. The text is always the server's label.
+
+### Removed
+The Blade view `resources/views/attendance/index.blade.php`, and with it the Blade layout `resources/views/layout.blade.php` and
+`resources/views/components/icon.blade.php`, which nothing else used. The route names stay. Only `resources/views/app.blade.php`
+(the Inertia root view) is left.
+
+### Known limitations (Attendance)
+- A very large export blocks the single-threaded local server until it finishes.
+- Excel shows the `'` prefix on escaped cells, and may drop leading zeros of enroll numbers.
+- Enroll no. is an exact match only; there is no name search.
+- The Electron download (Save dialog, opening in Excel) has not been run in real Electron.
 
 ## `GET /devices/{device}/status`
 Reachability probe: `{"connected": true|false}`. It opens a TCP connection to the device with a 1 second timeout. It

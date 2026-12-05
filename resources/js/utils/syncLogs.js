@@ -1,11 +1,11 @@
-import { cleanQueryFor, firstInvalidKeyFor, hasFiltersFor, pageLabel as pageLabelFor, readErrorsFor } from './filters';
+import { cleanQueryFor, firstInvalidKeyFor, hasFiltersFor, pageLabel as pageLabelFor, PARTIAL_DATE, readErrorsFor } from './filters';
 
 // Pure helpers for the Sync logs page (filters, errors, level pills, status line). No Vue, no DOM.
 
 export const FILTER_KEYS = ['device_id', 'type', 'level', 'from', 'to'];
 export const EXPORT_URL = '/sync-logs/export';
 export const INDEX_URL = '/sync-logs';
-export const PARTIAL_DATE = 'Enter a complete date.';
+export { PARTIAL_DATE };
 
 /** Level -> StatusPill variant and icon. Colour is never the only signal: the pill always carries the word and an icon. */
 const LEVEL_PILLS = {

@@ -14,6 +14,8 @@ defineProps({
     prevUrl: { type: String, default: null },
     nextUrl: { type: String, default: null },
     label: { type: String, default: 'Pages' },
+    prevLabel: { type: String, default: 'Previous' },
+    nextLabel: { type: String, default: 'Next' },
 });
 const emit = defineEmits(['navigate']);
 const onClick = (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) emit('navigate'); };
@@ -23,8 +25,8 @@ const onClick = (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKe
     <nav v-if="last > 1" class="pager" :aria-label="label">
         <span class="pg">{{ pageLabel(current, last) }}</span>
         <span class="pp">
-            <Link v-if="prevUrl" :href="prevUrl" class="btn sm" preserve-state :preserve-scroll="false" @click="onClick"><Icon name="left" />Previous</Link>
-            <Link v-if="nextUrl" :href="nextUrl" class="btn sm" preserve-state :preserve-scroll="false" @click="onClick">Next<Icon name="right" /></Link>
+            <Link v-if="prevUrl" :href="prevUrl" class="btn sm" preserve-state :preserve-scroll="false" @click="onClick"><Icon name="left" />{{ prevLabel }}</Link>
+            <Link v-if="nextUrl" :href="nextUrl" class="btn sm" preserve-state :preserve-scroll="false" @click="onClick">{{ nextLabel }}<Icon name="right" /></Link>
         </span>
     </nav>
 </template>

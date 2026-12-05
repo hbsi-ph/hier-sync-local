@@ -11,11 +11,10 @@ import { useInertiaFeedback } from '../Composables/useInertiaFeedback';
 const page = usePage();
 useInertiaFeedback(page.props.flash);
 
-// Devices, Users, Payroll Sync, Sync logs and Settings are Inertia pages. Attendance is still a Blade page: a plain link, full page load.
 const items = [
     { href: '/devices', label: 'Devices', icon: 'cpu', inertia: true },
     { href: '/users', label: 'Users', icon: 'users', inertia: true },
-    { href: '/attendance', label: 'Attendance', icon: 'list' },
+    { href: '/attendance', label: 'Attendance', icon: 'list', inertia: true },
     { href: '/payroll-sync', label: 'Payroll Sync', icon: 'sync', inertia: true },
     { href: '/sync-logs', label: 'Sync logs', icon: 'file', inertia: true },
     { href: '/settings', label: 'Settings', icon: 'settings', inertia: true },

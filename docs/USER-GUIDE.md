@@ -1,4 +1,4 @@
-# User guide: Devices, Users, Settings, Payroll Sync and Sync logs
+# User guide: Devices, Users, Attendance, Settings, Payroll Sync and Sync logs
 
 For the people who use Hier Sync Local to pull attendance from ZKTeco terminals and send it to Hier Payroll. Technical
 details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -6,11 +6,9 @@ details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITEC
 ## The menu on the left
 Six links, in this order: **Devices**, **Users**, **Attendance**, **Payroll Sync**, **Sync logs**, **Settings**.
 
-**Devices**, **Users**, **Settings**, **Payroll Sync** and **Sync logs** have the new design. Only **Attendance** keeps its
-old look and opens with a full page load, so the screen blinks when you switch to or from it. It will be redesigned
-next. On the new pages a narrow window (under 860 pixels wide) turns the menu into a slim strip of icons; hover or Tab to
-an icon to see its name. The older page shows the menu as a row of links across the top instead. The version number is at
-the bottom of the menu.
+Every page has the new design, and the links switch pages without a full page load. A narrow window (under 860 pixels
+wide) turns the menu into a slim strip of icons; hover or Tab to an icon to see its name. The version number is at the
+bottom of the menu.
 
 ## What the Devices page shows
 - **Summary strip:** Devices, Enrolled users, Attendance records and Punches today (punches since midnight, Manila time).
@@ -143,9 +141,6 @@ A repeat of the same error does not stack. A long toast is cut after two lines; 
 ### Where is the auto sync setting?
 On **Settings**, in the Device auto-sync card (see [Settings](#settings)). The Devices page only shows a read-only summary and the per-device switches.
 
-### Why do the other pages look different?
-Only Attendance still has the old design (see "The menu on the left").
-
 ## Users
 Open **Users** from the menu. It lists the people pulled from your terminals, so you can find someone, change the name or
 card number stored on a terminal, and switch a user on or off. The sub line under the title says how many users match,
@@ -235,6 +230,93 @@ The list shows every user pulled from the terminal. A disabled user stays in the
 #### The page says "Choose a device from the list." or "Search text can be up to 100 characters."
 An address you opened or bookmarked had a device that no longer exists, or a search that is too long. The page keeps the
 other filters and shows the message under the field.
+
+## Attendance
+Open **Attendance** from the menu. It lists every punch pulled from your terminals, newest first, and lets you filter them
+and download them as a CSV file. The sub line under the title says how many records match, for example "1,240 records"
+("1 record", "0 records"). Pull new punches with **Pull logs** on the Devices page.
+
+### Filters
+Choose a **Device** ("All devices" first), type an **Enroll no.**, and/or pick **From** and **To** dates, then press
+**Filter** (or Enter). Nothing is filtered until you do. **Reset** (shown only while a filter is applied) clears every
+filter, returns to the first page and puts focus on **Device**. Paging keeps the filters.
+- **Enroll no.** is an **exact match**: `1` finds only `1`, not `10` or `101`. `0` and `00` are real enroll numbers and
+  are searched like any other. Spaces at the start and end are ignored. It can be up to 24 characters and may contain
+  letters, because some terminals use text IDs.
+- **From** and **To** include both days (From starts at 00:00:00 and To ends at 23:59:59). Leave one empty for no limit
+  on that side.
+- Filters combine with AND.
+
+If a filter is wrong the page shows a message under the field and keeps the other valid filters:
+- "Enter a valid date, for example 2026-12-05." (an impossible date such as 30 February counts too)
+- "Enter a complete date." (a date that is only partly typed; nothing is sent)
+- "The end date can't be before the start date." This appears under **To** only. The wrong end date is dropped, but the
+  start date still applies.
+- "Enter up to 24 characters." (Enroll no.)
+- "Choose a device from the list." (also when a bookmarked device was removed)
+
+A page number that is too high or not a number takes you to the nearest real page.
+
+### The table
+50 records per page. Columns:
+- **Employee:** the name (or "Unknown" when the device has no name for that enroll number) with the enroll number as
+  `#7`. The name is looked up per device: enroll `7` on two devices can be two different people.
+- **Date and time:** for example "5 Dec 2026" and "14:03:09" (24-hour, with seconds). These are the terminal's own clock
+  (Manila time).
+- **Type:** a pill with a word and an icon, not only a colour: **Check in** (green), **Check out**, **Break out**,
+  **Break in**, **Overtime in**, **Overtime out** (grey). A type the app does not know shows as "Mode N", for example
+  "Mode 7". Check in, Break in and Overtime in count as "in" (green); the others as "out". Many terminals only ever send
+  Check in.
+- **Verified by:** how the person identified themselves (Fingerprint, Card, Password, Face and combinations).
+- **Device:** the device's name.
+
+On a narrow window the table scrolls sideways inside its card. Use **Newer** and **Older** under the table to move
+between pages (the table is newest first). Each search or page change is announced as "N records, page X of Y." and, after
+paging, focus moves to the "Attendance log" heading.
+
+When there is nothing to show the page says one of:
+- **No devices yet** ("Add a device on the Devices page.") with **Open Devices**.
+- **No records match these filters** with **Reset**.
+- **No records yet** ("Use Pull logs on the Devices page.") with **Open Devices**.
+
+### Export CSV
+**Export CSV** (top right) downloads a file of **every record that matches the filters you applied**, not only the page
+you see, in the same order as the page. The link changes only after you press **Filter**; the hint under it says "Exports
+every record" or "Exports the applied filters". The file is named `attendance-YYYYMMDD-HHMMSS.csv` (Manila time).
+- **Columns:** Device, Enroll No, Name, Punched At (`2026-12-05 14:03:09`), Type (the same words as the page, "Mode N" for
+  an unknown one) and Verify. The header row quotes the two names that contain a space (`Device,"Enroll No",Name,"Punched
+  At",Type,Verify`). That is valid CSV and Excel reads it the same.
+- **Excel and non-Latin names:** the file starts with a UTF-8 byte-order mark, so Excel shows names in any alphabet
+  correctly. Enroll numbers with leading zeros (`007`) may lose the zeros when Excel converts them to numbers; the file
+  itself keeps them. To keep them, import the column as text.
+- **Formula safety:** a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, or that has only spaces
+  before one of those characters, is saved with a leading `'` so a spreadsheet shows it as text instead of running it as a
+  formula. Excel shows that apostrophe. The Punched At column is not changed.
+- **Nothing matches:** you still get a file, with the header row only.
+- A very large export keeps the whole app busy until it finishes (the local server handles one request at a time).
+- In the desktop app, Windows shows a Save dialog (not yet verified: manual check X-07 in
+  [TESTING.md](TESTING.md#manual-electron-checklist-not-verified-yet)).
+
+### Attendance FAQ
+
+#### Why is a name shown as "Unknown"?
+This app has no name for that enroll number on that device. Press **Pull users** on the device's card (**Devices**, **More
+actions**) and it fills in.
+
+#### Why does the Enroll no. search not find part of a number?
+It is an exact match on purpose. Type the whole enroll number.
+
+#### The times differ from my PC clock
+The times are the terminal's own clock, shown as Manila time. If a terminal's clock is wrong, use **Set device time** in
+the card's **More actions** menu on the Devices page.
+
+#### Why does the CSV start with an apostrophe in some cells?
+Those cells began with `=`, `+`, `-` or `@` (or a tab or carriage return) and could have run as a formula in Excel.
+The apostrophe makes Excel treat them as text.
+
+#### Why did the page change my address and show a message?
+An address you opened or bookmarked had a filter that is not valid (a removed device, an impossible date). The page keeps
+the valid filters, drops the bad one and shows the message under the field.
 
 ## Settings
 Open **Settings** from the menu. It has two cards. Each card has its own save button (**Save settings** and **Save auto-sync
@@ -354,8 +436,9 @@ A page number that is too high or not a number takes you to the nearest real pag
 
 ### Export CSV
 **Export CSV** (top right) downloads a spreadsheet file of **every entry that matches the filters you applied**, not only the
-page you see. The link changes only after you press **Filter**. Text that starts with `=`, `+`, `-` or `@` is saved with a
-leading `'` so a spreadsheet shows it as text instead of running it as a formula. The columns are Time, Type, Level,
+page you see. The link changes only after you press **Filter**. Text that starts with `=`, `+`, `-` or `@` (also after leading spaces, or
+after a tab or line break) is saved with a leading `'` so a spreadsheet shows it as text instead of running it as a
+formula, the same rule as Attendance. The columns are Time, Type, Level,
 Device, Serial, Records, Duration ms and Message.
 
 ### Payroll Sync and Sync logs FAQ

@@ -19,9 +19,8 @@
 - Controllers return `Inertia::render(...)`; mutations redirect back with `flash.ok` / `flash.error` and field
   errors in the `errors` bag. Do not use plain `fetch` for mutations; use the Inertia router or `useForm`.
 - Device actions run through the background actions API (`docs/INTERNAL-API.md`), never blocking the local server.
-- **Transition:** Attendance is still a Blade page (extends `layout`, uses the tokens in
-  `layout.blade.php`, no new CSS there) until its redesign phase lands. Link to it with a plain `<a>`, not an
-  Inertia `<Link>`. New pages are Vue only.
+- **No Blade pages remain.** Every page (Devices, Users, Attendance, Payroll Sync, Sync logs, Settings) is Vue + Inertia and
+  links with an Inertia `<Link>`. New pages are Vue only.
 - Copy rules: sentence case, verb-first buttons, no terminal punctuation on labels, contractions are fine.
 - Anything that needs Electron (password, test connection, push range) must degrade when `window.hierSync` is
   missing: hide it and show "Open this page in the Hier Sync Local desktop app".

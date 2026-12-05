@@ -236,3 +236,27 @@ export async function mockUserSave(page, { mode = 'ok', message = null, delayMs 
     });
     return calls;
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Phase 5 helpers (Attendance). SCRATCH database only. The Attendance specs own the whole attendance_logs table.
+   --------------------------------------------------------------------------------------------------------------- */
+/** The Manila calendar date (Y-m-d) `daysAgo` days before today. */
+export const manilaDay = (daysAgo = 0) => manilaWall(Date.now() - daysAgo * 86400e3).slice(0, 10);
+/**
+ * Insert punches. `punches` is [{ device: 'Main entrance', enroll, at: 'Y-m-d H:i:s' | minutesAgo (number), mode, verify }].
+ * `bulk` adds that many filler punches ("1000"+) on Main entrance, one per minute, starting `bulkStartDays` days ago.
+ */
+export function seedPunches(punches = [], bulk = 0, bulkStartDays = 10) {
+    withDb((db) => {
+        const id = (name) => db.prepare('SELECT id FROM devices WHERE name = ?').get(name)?.id;
+        const insert = db.prepare("INSERT INTO attendance_logs (device_id, enroll_number, punched_at, verify_mode, in_out_mode, work_code, created_at, updated_at) VALUES (?,?,?,?,?,?,datetime('now'),datetime('now'))");
+        for (const p of punches) {
+            const at = typeof p.at === 'number' ? manilaWall(Date.now() - p.at * 60000) : p.at;
+            insert.run(id(p.device ?? 'Main entrance'), String(p.enroll), at, p.verify ?? 1, p.mode ?? 0, 0);
+        }
+        const main = id('Main entrance');
+        const start = Date.now() - bulkStartDays * 86400e3;
+        for (let i = 0; i < bulk; i++) insert.run(main, String(1000 + i), manilaWall(start - i * 60000), 1, i % 2, 0);
+    });
+}
+export const removeSeededPunches = () => withDb((db) => db.exec('DELETE FROM attendance_logs'));

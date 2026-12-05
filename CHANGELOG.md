@@ -18,6 +18,18 @@ Then `npm run dist` builds the installer with the same version in its name.
 ## [Unreleased]
 
 ### Added
+- **New Attendance page** (fifth and last part of the interface redesign), built with Vue 3 and Inertia like the other pages.
+  Filters (**Device**, exact **Enroll no.**, **From**, **To**) with **Filter** and **Reset**, a table (Employee, Date and time,
+  Type, Verified by, Device) with **Newer** and **Older** paging, 50 records per page, and **Export CSV**. Details:
+  [docs/USER-GUIDE.md](docs/USER-GUIDE.md#attendance), [docs/INTERNAL-API.md](docs/INTERNAL-API.md#attendance).
+- **Attendance filters are validated.** Messages appear under the field ("Enter a valid date, for example 2026-12-05.",
+  "Enter a complete date.", "The end date can't be before the start date.", "Enter up to 24 characters.", "Choose a device from the
+  list."); the valid filters are kept (error bag `filters`). The Enroll no. filter stays an exact match, and `0` is a real number.
+- **Attendance CSV starts with a UTF-8 byte-order mark**, so Excel shows names in any alphabet correctly. The file follows the
+  applied filters and uses the same order as the page.
+- **Index on `attendance_logs.punched_at`** (new migration). Paging and the export no longer scan the whole table. The first
+  launch after the update builds it, about 1 to 2 seconds on a year of data.
+- Names on the Attendance page are looked up by device and enroll number in the same query, without loading every user.
 - **New Settings page** (second part of the interface redesign), built with Vue 3 and Inertia like Devices. It has two
   independent cards, each with its own Save button: **Payroll push** (switch, website URL, auto push interval, username,
   password, **Save settings**, **Test connection**, **Remove password**) and **Device auto-sync** (switch, interval in
@@ -63,6 +75,20 @@ Then `npm run dist` builds the installer with the same version in its name.
   the device, but this app could not update its copy. Pull users to refresh."
 
 ### Changed
+- **Windows notifications are named "Hier Sync Local".** The app now sets its Windows app id (the installer's `appId` when
+  installed, the plain product name when run with `npm start`), so the "still running" and "sync finished" notifications no
+  longer say "electron.app.Electron".
+- **The start-up screen has the new design.** While the database migrates and PHP starts, the window shows the Hier Sync
+  stacked logo, a spinner, "Starting up…" and the version, in light or dark mode like the rest of the app. After 8 seconds it
+  adds "Still starting. The first launch after an update can take a little longer.", and the spinner stops when the system asks
+  for reduced motion. The two logo files are copied under `electron/` (`splash-logo-dark.svg`, `splash-logo-light.svg`).
+- **Attendance Type labels are sentence case:** Check in, Check out, Break out, Break in, Overtime in, Overtime out (they were
+  "Check-In", "Check-Out", "Break-Out", "Break-In", "OT-In" and "OT-Out"). The CSV Type column uses the same words. An unknown type now reads "Mode N" (for example "Mode 7").
+  Times are shown as "5 Dec 2026" and "14:03:09" (24-hour, as on the other pages).
+- **Sync logs CSV uses the stronger shared escaping** (`App\Support\CsvSafe`, also used by Attendance): a text cell is also
+  prefixed with `'` when only spaces, a tab or a line break come before the `=`, `+`, `-` or `@`. Its header and no-BOM format
+  are unchanged.
+- Attendance is now an in-app link in the menu (no full page load between any pages).
 - **URL and username are required only when push is on.** With push off you can clear them (and save). A URL that is not
   empty must still be a valid https:// address, also with push off. A blank interval is saved as 2 minutes.
   `POST /payroll-sync` no longer needs `enabled`: absent means off.
@@ -83,7 +109,15 @@ Then `npm run dist` builds the installer with the same version in its name.
 - Users uses an in-app link in the menu (no full page load from the other new pages).
 - The Users list order now ends with the record id, so paging is stable.
 
+### Fixed
+- **Attendance no longer fails with an error page on an invalid date** (such as `2026-02-30`) or other bad filter values in the
+  address: it shows a message under the field and keeps the valid filters.
+- **Attendance CSV formula injection.** Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return (or have spaces before
+  one of those) are saved with a leading `'`, so Excel does not run them as formulas.
+
 ### Removed
+- The Blade view `resources/views/attendance/index.blade.php`, the Blade layout `resources/views/layout.blade.php` and
+  `resources/views/components/icon.blade.php`. No Blade page remains; only `app.blade.php` (the Inertia root view) is left.
 - The old Blade Settings page (`resources/views/settings/index.blade.php`). The route `settings.index` stays and now
   renders the Vue page.
 - The **rejected records** banner, list and **Retry rejected** button on Payroll Sync, the route `sync.retry-rejected`,
