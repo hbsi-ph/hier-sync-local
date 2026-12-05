@@ -10,6 +10,8 @@
         "start": "electron .",
         "dev:ui": "vite",
         "build": "vite build",
+        "test:unit": "vitest run",
+        "test:e2e": "playwright test",
         "stage": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage.ps1",
         "dist": "npm run stage && electron-builder --win --x64",
         "release:patch": "npm version patch -m \"Release v%s\"",
@@ -18,15 +20,20 @@
         "version": "node scripts/changelog-release.js && git add CHANGELOG.md"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
         "@inertiajs/vue3": "^3.11.0",
+        "@playwright/test": "^1.65.2",
         "@tailwindcss/vite": "^4.3.5",
         "@vitejs/plugin-vue": "^6.1.1",
+        "@vue/test-utils": "^2.6.0",
         "electron": "^33.0.0",
         "electron-builder": "^25.0.0",
+        "jsdom": "^31.0.1",
         "laravel-vite-plugin": "^3.2.1",
         "rcedit": "^4.0.1",
         "tailwindcss": "^4.3.5",
         "vite": "^8.4.1",
+        "vitest": "^5.1.2",
         "vue": "^3.5.47"
     },
     "build": {

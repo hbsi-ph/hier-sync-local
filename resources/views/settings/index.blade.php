@@ -61,6 +61,7 @@
     <div class="card">
         <form method="post" action="{{ route('auto-sync.settings') }}" class="row" style="align-items:center">
             @csrf
+            <input type="hidden" name="enabled" value="0">
             <label class="switch" title="Auto sync"><input type="checkbox" name="enabled" value="1" @checked($autoEnabled)><span></span></label>
             <div style="flex:1; min-width:220px"><b>Device auto-sync</b><div class="muted">Pulls new logs from the devices in the background while the app is open.</div></div>
             <label class="f" style="flex:0 0 190px">Every (min. 5 minutes)

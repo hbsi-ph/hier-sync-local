@@ -40,7 +40,7 @@ class SyncLog extends Model
      * Never throws: a logging problem must not break a sync or a push.
      * $dedupe skips the entry when the newest one of the same type and device has the same message.
      */
-    public static function record(string $type, string $level, string $message, ?Device $device = null, ?int $records = null, ?int $durationMs = null, bool $dedupe = false): void
+    public static function record(string $type, string $level, string $message, ?Device $device = null, ?int $records = null, ?int $durationMs = null, bool $dedupe = false, ?string $reason = null): void
     {
         try {
             if ($dedupe) {
@@ -53,6 +53,7 @@ class SyncLog extends Model
             static::create([
                 'type' => $type,
                 'level' => $level,
+                'reason' => $reason,
                 'device_id' => $device?->id,
                 'device_name' => $device?->name,
                 'device_serial' => $device?->serial_number,

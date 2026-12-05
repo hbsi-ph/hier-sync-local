@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\SyncLog;
 use App\Services\DeviceActionStore;
 use App\Services\DeviceSyncLock;
+use App\Services\LogPusher;
 use App\Services\SdkEnvironment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +43,12 @@ class DeviceController extends Controller
             ],
             'problem' => fn () => $sdk->problem(),
             'sdkRegistered' => fn () => $sdk->registered(),
+            // Derived from settings only; the payroll password never reaches PHP or the page.
+            'payroll' => fn () => [
+                'enabled' => Setting::get('push_enabled', '0') === '1',
+                'configured' => LogPusher::normalizeUrl((string) Setting::get('push_url', '')) !== null
+                    && trim((string) Setting::get('push_username', '')) !== '',
+            ],
             'autoSync' => fn () => [
                 'enabled' => Setting::get('auto_sync_enabled', '1') === '1',
                 'minutes' => max(5, (int) Setting::get('auto_sync_minutes', 30)),

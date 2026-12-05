@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DeviceAction;
 use App\Models\Device;
 use App\Models\DeviceUser;
 use App\Models\SyncLog;
+use App\Services\DeviceActionRunner;
 use App\Services\ZkemClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -116,9 +118,9 @@ class UserEnabledTest extends TestCase
     }
 
     /** The Devices page now pulls users through the action runner (background command), not a route. */
-    private function pullUsers(\App\Models\Device $device): void
+    private function pullUsers(Device $device): void
     {
-        app(\App\Services\DeviceActionRunner::class)->run($device, \App\Enums\DeviceAction::SyncUsers);
+        app(DeviceActionRunner::class)->run($device, DeviceAction::SyncUsers);
     }
 
     public function test_a_pull_keeps_the_full_name_until_the_device_name_changes(): void

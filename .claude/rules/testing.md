@@ -11,6 +11,7 @@
   part of the automated suite. Say so in the PR instead of mocking it badly.
 - Before reporting a task done: the full suite passes and `validate.ps1` ends with `VALIDATION PASSED`.
   A failing test is reported with its output, never skipped or deleted to get green.
-- UI changes: load the page in the browser pane at desktop and phone width and check dark mode.
+- UI changes: run `npm run build`, load the page in the browser pane at desktop and narrow width and check dark mode.
+  Component logic gets Vitest tests; keyboard and accessibility flows get Playwright + axe checks.
   Pages that depend on Electron cannot be fully exercised in a plain browser; say what was not checked.
 - Date-dependent tests use `now()`-relative values (auto push resends "today"), never hard-coded current dates.

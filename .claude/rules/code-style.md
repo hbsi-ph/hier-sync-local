@@ -10,14 +10,27 @@
 - Names shown to the user must be keyed by **device + enroll number** (the same enroll number is a different person
   on each device).
 
-**Blade / UI**
-- Pages extend `layout` and use the existing tokens in `layout.blade.php` (`--navy`, `--brand`, `.card`, `.pill`,
-  `.banner`, `.row`, `label.f`). No new CSS framework. Montserrat is the font.
+**UI (Vue 3 + Inertia + Tailwind 4, Vite)**
+- Pages live in `resources/js/Pages/**` and render through Inertia; shared pieces in `resources/js/Components/**`
+  and composables in `resources/js/Composables/**`. Vue 3 with `<script setup>` and the Composition API, plain
+  JavaScript (no TypeScript). Styling is Tailwind 4 driven by the design tokens in the theme (`--navy`, `--brand`,
+  neutrals, semantic colours); no hard-coded hex in components. Montserrat is the font, loaded from `public/fonts`
+  (offline app, never from the internet). Brand assets come from `resources/branding/`.
+- Controllers return `Inertia::render(...)`; mutations redirect back with `flash.ok` / `flash.error` and field
+  errors in the `errors` bag. Do not use plain `fetch` for mutations; use the Inertia router or `useForm`.
+- Device actions run through the background actions API (`docs/INTERNAL-API.md`), never blocking the local server.
+- **Transition:** Users and Attendance are still Blade pages (extend `layout`, use the tokens in
+  `layout.blade.php`, no new CSS there) until their redesign phases land. Link to them with a plain `<a>`, not an
+  Inertia `<Link>`. New pages are Vue only.
 - Copy rules: sentence case, verb-first buttons, no terminal punctuation on labels, contractions are fine.
 - Anything that needs Electron (password, test connection, push range) must degrade when `window.hierSync` is
   missing: hide it and show "Open this page in the Hier Sync Local desktop app".
-- Respect the `[hidden]` attribute (global rule exists); don't override it with `display`.
-- Check the page at desktop and phone width and in dark mode (`prefers-color-scheme`).
+- Respect the `[hidden]` attribute; don't override it with `display`.
+- Accessibility target is WCAG 2.2 AA: named controls, visible focus, keyboard-operable dialogs and menus,
+  announced toasts, contrast of at least 4.5:1. Respect `prefers-reduced-motion`.
+- Check the page at desktop and narrow width (the Electron window is resizable, minimum 720x560) and in dark mode
+  (`prefers-color-scheme`).
+- Build: `npm run build` must succeed before staging; Vue, Inertia, Vite and Tailwind are devDependencies only.
 
 **JavaScript (Electron)**
 - Plain CommonJS, no build step. Run `node --check electron/*.js` after edits.

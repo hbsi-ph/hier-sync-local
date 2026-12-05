@@ -12,6 +12,17 @@ class DeviceRequest extends FormRequest
         return true;
     }
 
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'name' => 'device name',
+            'ip' => 'IP address or hostname',
+            'port' => 'port',
+            'machine_number' => 'machine number',
+        ];
+    }
+
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {

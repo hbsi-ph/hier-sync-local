@@ -132,6 +132,7 @@ class LogPusher
         $sent = 0;
         $rejected = 0;
         $errors = [];
+        $reasons = [];
         $rangeText = ($from || $to) ? ' for '.($from ?: 'the start').' to '.($to ?: 'today') : '';
 
         try {
@@ -162,11 +163,13 @@ class LogPusher
                         ])->all());
                     } catch (\Throwable $e) {
                         $errors[$serial] = $this->describe($e);
+                        $reasons[$serial] = 'failed';
                         break;
                     }
 
                     if (! $response->successful() || $response->json('success') === false) {
                         $errors[$serial] = $this->failureMessage($response);
+                        $reasons[$serial] = $this->isUnknownDevice($response) ? 'not_registered' : 'failed';
                         break;
                     }
 
@@ -182,7 +185,7 @@ class LogPusher
                     $ms = (int) round((microtime(true) - $devStart) * 1000);
                     $devError = $errors[(string) $devModel->serial_number] ?? null;
                     if ($devError) {
-                        SyncLog::record('push', 'error', $devError, $devModel, $devSent, $ms);
+                        SyncLog::record('push', 'error', $devError, $devModel, $devSent, $ms, reason: $reasons[(string) $devModel->serial_number] ?? 'failed');
                     } elseif ($devSent > 0) {
                         SyncLog::record('push', 'success', "Sent {$devSent} record(s){$rangeText}.", $devModel, $devSent, $ms);
                     }
@@ -312,6 +315,12 @@ class LogPusher
                 'deviceSerial' => $deviceSerial,
                 'logs' => $logs,
             ]);
+    }
+
+    /** The documented `404 {"success":false,"message":"Unknown device."}`: the serial is not registered in Hier Payroll. */
+    private function isUnknownDevice($response): bool
+    {
+        return $response->status() === 404 && stripos((string) $response->json('message'), 'unknown device') !== false;
     }
 
     private function failureMessage($response): string

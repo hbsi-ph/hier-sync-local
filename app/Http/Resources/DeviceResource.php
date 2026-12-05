@@ -36,6 +36,8 @@ class DeviceResource extends JsonResource
             'last_sync_message' => $this->last_sync_message,
             'sync_failures' => (int) $this->sync_failures,
             'last_push' => $this->lastPush ? [
+                // sent | failed | not_registered (HTTP 404 "Unknown device."); rows without a reason are plain failures.
+                'status' => $this->lastPush->level === 'success' ? 'sent' : ($this->lastPush->reason === 'not_registered' ? 'not_registered' : 'failed'),
                 'ok' => $this->lastPush->level === 'success',
                 'records' => (int) $this->lastPush->records,
                 'message' => $this->lastPush->message,

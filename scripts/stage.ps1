@@ -1,9 +1,19 @@
 # Prepares build-stage\ for electron-builder: a production copy of the Laravel app plus a PHP runtime.
 param(
-    [string]$PhpDir = 'C:\laragon\bin\php\php-8.4.26-Win32-vs17-x64'
+    [string]$PhpDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Locate the newest PHP 8.4+ under Laragon unless -PhpDir was given (same search as validate.ps1).
+if (-not $PhpDir -or -not (Test-Path (Join-Path $PhpDir 'php.exe'))) {
+    $found = Get-ChildItem 'C:\laragon\bin\php\php-8.[4-9]*\php.exe' -ErrorAction SilentlyContinue |
+        Sort-Object { [version]($_.Directory.Name -replace '^php-(\d+\.\d+\.\d+).*', '$1') } -Descending |
+        Select-Object -First 1
+    if (-not $found) { throw 'PHP 8.4+ not found under C:\laragon\bin\php. Pass -PhpDir <folder containing php.exe>.' }
+    $PhpDir = $found.Directory.FullName
+}
+Write-Host "Using PHP from $PhpDir"
 $root = Split-Path $PSScriptRoot -Parent
 $stage = Join-Path $root 'build-stage'
 $app = Join-Path $stage 'laravel'

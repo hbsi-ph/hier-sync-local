@@ -6,6 +6,7 @@ use App\Models\AttendanceLog;
 use App\Models\Device;
 use App\Models\DeviceUser;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AttendanceController extends Controller
@@ -38,7 +39,7 @@ class AttendanceController extends Controller
     }
 
     /** Names keyed by "device_id|enroll_number": the same enroll number is a different person on each device. */
-    private function names(): \Illuminate\Support\Collection
+    private function names(): Collection
     {
         return DeviceUser::all()->mapWithKeys(fn (DeviceUser $u) => [$u->device_id.'|'.$u->enroll_number => $u->shown_name]);
     }
@@ -54,4 +55,3 @@ class AttendanceController extends Controller
             ->when($request->filled('to'), fn ($q) => $q->where('punched_at', '<=', $request->date('to')->endOfDay()));
     }
 }
-

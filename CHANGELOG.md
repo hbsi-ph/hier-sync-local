@@ -17,6 +17,63 @@ Then `npm run dist` builds the installer with the same version in its name.
 
 ## [Unreleased]
 
+### Added
+- **New Devices page** (first part of the interface redesign; the other five pages still use the old look and open
+  with a full page load). The Devices page is now built with Vue 3, Inertia and Tailwind 4: a navy sidebar with the six
+  menu items, a thin summary strip, one card per device, dialogs to add, edit and remove a device, and messages that
+  appear as toasts. Details: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
+- **Two statuses per device.** *Device link* (terminal to this app) is the live Connected / Unreachable check with a
+  **Recheck** button. *Payroll link* (this app to Hier Payroll) is read from the last recorded push: `Sent N records`,
+  `Failed`, `Not registered in Hier Payroll`, `Push off`, `Not configured` or `No push yet`. It is not a live test.
+- **Not registered in Hier Payroll.** When Hier Payroll answers `404 Unknown device.` for a device serial, the card says so
+  and tells you to register the serial in Hier Payroll. The reason is stored in the new nullable `sync_logs.reason`
+  column (migration `2026_12_05_000001_add_reason_to_sync_logs_table`, runs at the next launch; old rows stay empty and
+  count as plain failures).
+- **Device actions run in the background.** Pull logs, Pull users, Test and Set device time no longer block the page:
+  the app starts a background process and the card shows progress and the result. A device runs one action at a time,
+  and removing a busy device is refused with a message. A running action is picked up again after a page reload, and
+  auto sync runs show as busy too.
+- **Merged problem message** on each card (failed sync, failed or unregistered payroll push, "Auto sync failed N times
+  in a row") with a **Show details** button when the text is long or there are several problems, and one page-level line when payroll push is off or not set up.
+- The Devices page shows a read-only line such as "Auto sync: every 30 min" with a link to Settings, where the interval
+  is set.
+- The Devices page refreshes its data when the window regains focus (at most once every 10 seconds).
+- New internal endpoints: `POST /devices/{device}/actions` and `GET /devices/{device}/actions/{id}`. See
+  [docs/INTERNAL-API.md](docs/INTERNAL-API.md).
+- New build requirements: Node `^20.19.0 || >=22.12.0` (`engines` in `package.json`) and `npm run build` before
+  `npm start`, because the pages are served from `public/build`. `npm run stage` now runs `npm ci` and `npm run build`.
+  New scripts: `build`, `dev:ui`, `test:unit` (Vitest) and `test:e2e` (Playwright with Microsoft Edge; needs Node with
+  `node:sqlite` and PHP 8.4 on PATH). New composer package `inertiajs/inertia-laravel`; new dev packages Vite, Vue,
+  Inertia, Tailwind, Vitest, Playwright and axe-core.
+- New environment variables passed by the desktop shell: `APP_TIMEZONE`, `SESSION_LIFETIME` (10080 minutes) and
+  `INERTIA_SSR_ENABLED=false`. The minimum window size is 720 x 560.
+- New runtime icons for the window and the tray (`electron/icon.png`, `tray.png`, `tray@2x.png`) and a favicon.
+
+### Changed
+- **Timezone is now Asia/Manila** (`APP_TIMEZONE`, default `Asia/Manila`; `desktop/php.ini` says the same). Timestamps
+  that the app wrote in UTC before this change (sync log times, `sent_at`, `push_last_at`, last sync times) read 8 hours
+  earlier than the real time until they are replaced by new ones. This is accepted and there is no migration.
+- Device fields are validated with friendlier messages and field names ("IP address or hostname", "Machine number"). An
+  IP made only of digits and dots must be a valid IPv4 address; hostnames are allowed; IPv6 is rejected.
+- **Pull users, Test, Set device time, Edit and Remove device** moved into the card's **More actions** menu. **Pull logs**
+  stays on the card as a button. **Add device** is the main button at the top of the page.
+- `POST /auto-sync` now validates both fields (`enabled` is required). The interval limits are unchanged (5 to 1440
+  minutes).
+- The build script `scripts/stage.ps1` finds PHP 8.4+ automatically (the newest `php-8.4+` folder under
+  `C:\laragon\bin\php`, the same search as `validate.ps1`); `-PhpDir` is an optional override. `npm run stage` and
+  `npm run dist` no longer need the PHP 8.4.26 folder.
+- `devices:auto-sync` now takes the same per-device lock as manual actions and skips a device that is busy.
+
+### Removed
+- The routes `devices.sync-logs`, `devices.sync-users`, `devices.test` and `devices.sync-time` (and their controller
+  methods). Use `POST /devices/{device}/actions` instead.
+- The Devices Blade view and `welcome.blade.php`.
+
+### Not verified yet
+- A real Electron run (`npm start`), `npm run stage`, `npm run dist`, `npm run dev:ui` and the packaged installer; real ZKTeco terminals;
+  NVDA or Narrator; a real Windows High Contrast theme; a real `419` in a session; background actions when Electron quits. The manual checklist is in
+  [docs/TESTING.md](docs/TESTING.md).
+
 ## [1.3.0] - 2026-11-26
 
 ### Added

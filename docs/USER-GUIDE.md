@@ -1,0 +1,159 @@
+# User guide: Devices page
+
+For the people who use Hier Sync Local to pull attendance from ZKTeco terminals and send it to Hier Payroll. Technical
+details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## The menu on the left
+Six links, in this order: **Devices**, **Users**, **Attendance**, **Payroll Sync**, **Sync logs**, **Settings**.
+
+Only **Devices** has the new design so far. The other five pages keep their old look and open with a full page load, so
+the screen blinks when you switch between them. They will be redesigned one at a time. On the Devices page a narrow window (under 860
+pixels wide) turns the menu into a slim strip of icons; hover or Tab to an icon to see its name. The older pages show
+the menu as a row of links across the top instead. The version number is at
+the bottom of the menu.
+
+## What the Devices page shows
+- **Summary strip:** Devices, Enrolled users, Attendance records and Punches today (punches since midnight, Manila time).
+- **Auto sync line:** for example "Auto sync: every 30 min", or "Auto sync is off", with a **Change in Settings** link.
+  The auto sync interval is set on **Settings** (minimum 5 minutes), not here.
+- **Payroll note:** one line, "Payroll push is off" or "Payroll push is not set up", with a link to **Settings**. It appears
+  only when push is off or incomplete.
+- **One card per device**, described below.
+- If the ZKTeco software the app needs is not ready, a banner "SDK not ready" appears at the top, with a **Register SDK**
+  button when it is not registered (Windows asks for permission).
+
+The page updates itself when you come back to the window (at most once every 10 seconds), so a sync started by auto sync
+shows up without a manual reload. Times are in Manila time (hover or Tab to a time for the exact date).
+
+## Add, edit and remove a device
+- **Add device** (the green button at the top right; with no devices there is one in the middle of the page too; the
+  **Register SDK** button in the SDK banner is green as well): fill in the device name, IP address or hostname, port (1 to 65535;
+  the form starts with 4370) and machine number (1 or higher; starts at 1), then **Add device**. You can find the IP on the
+  terminal under Comm. then Ethernet.
+- **Edit device** is in the card's **More actions** menu (the three dots at the top right of the card).
+- **Remove device** is in the same menu. It deletes the attendance logs and users stored in this app for that device.
+  Nothing changes on the terminal. This cannot be undone. Focus starts on **Cancel**.
+- Field messages come from the app, for example "Enter a valid IPv4 address or hostname, for example 192.168.1.201 or
+  device-01.local." An IP made of digits and dots must be a real IPv4 address; IPv6 is not accepted.
+
+## A device card
+From top to bottom:
+1. **Name**, address (`IP:port`), machine number and serial number (once known), and the **More actions** menu.
+2. **Device link** and **Payroll link** (see the next section).
+3. A quiet line: number of users, number of records and "Last sync 5 min ago" (or "Never synced").
+4. A red **message box**, only when something is wrong.
+5. While an action runs, a blue progress box; afterwards the result box (green or red).
+6. **Pull logs**, the one main button on the card.
+7. The **Auto sync** switch for this device. "Last run ..." under it is the last time logs were pulled from this device,
+   by auto sync or by **Pull logs**, successful or not (it also shows when the device's auto sync is off).
+
+The **More actions** menu holds **Pull users**, **Test**, **Set device time**, then **Edit device** and **Remove device**.
+Pull users, Test and Set device time used to be buttons on the card; the old page that ran them is gone.
+- **Test** connects to the terminal, reads its serial number and time and saves the serial. Run it once for a new device.
+- **Set device time** sets the terminal's clock to this PC's time.
+
+## Device link and Payroll link
+The card has two separate statuses.
+
+| | Device link | Payroll link |
+|---|---|---|
+| Question | Can this PC reach the terminal? | What happened the last time this app sent this device's logs to Hier Payroll? |
+| How it is found | A live check when the page loads, when you press **Recheck**, after **Test**, and after you change the address | Read from what was recorded at the last push. It is not a live test and does not call Hier Payroll |
+
+**Device link**
+- **Checking...** the app is trying to reach the terminal (a quick connection test, not a login).
+- **Connected** the terminal answered. This only means it is reachable.
+- **Unreachable** no answer: check power, cable, IP address and port. Then press **Recheck**.
+
+**Payroll link**
+- **Sent N records** (with the time): the last push for this device succeeded.
+- **Failed** (with the time): the last push failed. The red message box shows the reason from Hier Payroll or the network.
+- **Not registered in Hier Payroll** (with the time): Hier Payroll does not know this device's serial number.
+- **Push off:** payroll push is turned off in Settings. The card shows this even if an older push had failed.
+- **Not configured:** push is on but the website URL (valid, HTTPS) or the username is missing in Settings.
+- **No push yet:** nothing is on record for this device. See "Why does it say No push yet?" below.
+
+Each status is written in words and an icon, not only a colour.
+
+## Frequently asked questions
+
+### Not registered in Hier Payroll: what do I do?
+Hier Payroll answered "Unknown device" for this serial. Register the serial number shown on the card in Hier Payroll. The
+next push (auto push, or a push range from **Payroll Sync**) then goes through and the status changes to **Sent N
+records**. If the card shows no serial number, run **Test** from the **More actions** menu first to read it. The card keeps saying
+"Not registered" until a push succeeds.
+
+Other devices are still sent in the same run. But while this device stays unregistered every automatic push counts as
+failed, so automatic pushes for all devices slow down (waits of 2, 4, 8, 16, then 30 minutes between tries) and Sync
+logs shows "Waiting before retry after a failed push." Register the serial, or remove the device, to get back to your
+normal interval. Pressing **Save settings** on **Settings** (the payroll part, not the auto sync **Save**) clears the wait.
+
+### Why does it say "No push yet" when I pushed before?
+Either the device really has never been pushed, or its last push is older than the 200 most recent payroll sends in the
+Sync logs history (other devices and later runs have pushed it out of view). The data is fine; the card just cannot see
+that far back. Open **Sync logs** to see the older history; it keeps 30 days. The same limit applied to the old Devices
+page.
+
+### The payroll password is missing. What does the card show?
+When the app has no saved payroll password, the push run is **skipped** and **Sync logs** shows a skipped entry ("Username
+or password is not set."). No device is marked as failed, so every card keeps its previous Payroll link status (or "No
+push yet"). The Payroll link cannot tell that the password is missing. Enter the password on **Settings**.
+
+### "Auto sync failed N times in a row"
+This line is part of the red message box (headed "Repeated failures"). It shows when the device has failed at least once
+since its last good sync, the device's own **Auto sync** switch is on, and auto sync is on in Settings. The count also
+includes **failed manual Pull logs**, not only timer runs. A successful sync resets it. While a device keeps failing, auto
+sync retries after 5, 10 and 20 minutes, then every 30 minutes until it works. While it keeps failing this replaces your
+interval, so the retry can come sooner or later than usual. Turning the device's switch
+off hides the sentence.
+
+### What is the red message box?
+It merges everything wrong with the device: last sync failed, payroll push failed or not registered, repeated auto sync
+failures. A short summary comes first. **Show details** reveals the full text and **Hide details** folds it back. The
+button appears only when there is more to read (several problems, or the summary is cut off).
+
+### What happens while an action runs?
+The card shows a busy box ("Pulling logs...", "Testing..." and so on) and the card's other actions pause: **Pull logs**,
+the menu items and the **Auto sync** switch. Paused controls are dimmed but still focusable; they explain why. **Remove
+device** says "Available when the action finishes". The action runs in the background, so the rest of the app keeps
+working, and you can reload the page or come back later: a running action is picked up again. Auto sync runs make the card
+busy too ("Auto sync running..."). If an action never finishes, after 30 minutes it is reported as "Action timed out or was
+interrupted."
+
+When it finishes, the result stays on the card (green or red) until you start another action or leave the page, and a
+toast (a short pop-up message at the bottom right) repeats it.
+
+### Why can't I remove a device?
+While a pull, test, time change or auto sync runs on a device, **Remove device** in its menu is paused ("Available when
+the action finishes") and the dialog does not open. If an action starts after you opened the Remove dialog (for example
+auto sync), the removal is refused: the dialog closes and a toast says "This device is busy (a sync or action is
+running). Try again when it finishes." Nothing is deleted. Wait for the action to finish and try again.
+
+### Another action says it is already running
+Only one action runs per device at a time. If you start one while another runs (for example auto sync), the card switches
+to the busy state of the running action. The terminal accepts one connection at a time.
+
+### Toasts and "N more errors"
+Messages such as "Device added." appear as toasts at the bottom right. Success and info toasts close after 5 seconds; the
+timer pauses while the pointer is over a toast or focus is inside it. Error toasts stay until you close them. At most three
+toasts show. When more errors pile up the oldest ones fold into a row "N more errors" with **Show** and **Dismiss all**.
+A repeat of the same error does not stack. A long toast is cut after two lines; for device actions the full text is also on the card.
+"Session refreshed, please retry." means the page's session had expired; try your action again.
+
+### Where is the auto sync setting?
+On **Settings**. The Devices page only shows a read-only summary and the per-device switches.
+
+### Why do the other pages look different?
+Only Devices is redesigned so far (see "The menu on the left").
+
+## Keyboard and accessibility
+- A **Skip to main content** link is the first Tab stop.
+- Every control has a name; the card's controls include the device name ("Pull logs, Main entrance"). Focus is visible.
+- The **More actions** menu opens with Enter, Space or Down arrow. Arrow keys, Home and End move, Esc closes and returns
+  focus to the button, Tab closes it. After a menu action focus returns to the button.
+- Dialogs keep Tab inside, close with Esc (not while saving) and return focus to where you were.
+- Connection results are announced with the device name ("Main entrance: Device link connected").
+- Times can be reached with Tab and show the exact time in a tooltip that stays open while focus stays on it; Esc closes it.
+- Light and dark follow the Windows theme. Animations are switched off when Windows asks for reduced motion.
+- **Not verified yet:** screen reader speech (NVDA, Narrator), a real Windows High Contrast theme, real 200 percent Windows zoom, and the
+  real Electron window and installer. See the manual checklist in [TESTING.md](TESTING.md#manual-electron-checklist-not-verified-yet).

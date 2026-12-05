@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
+use App\Models\SyncLog;
 use App\Services\LogPusher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,7 +72,7 @@ class SyncSettingsController extends Controller
             $changes[] = 'push '.($enabled === '1' ? 'turned on' : 'turned off');
         }
         if ($changes) {
-            \App\Models\SyncLog::record('settings', 'info', ucfirst(implode(', ', $changes)).'.');
+            SyncLog::record('settings', 'info', ucfirst(implode(', ', $changes)).'.');
         }
 
         Setting::put('push_url', $url);

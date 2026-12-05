@@ -12,6 +12,15 @@ class AutoSyncSettingsRequest extends FormRequest
     }
 
     /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'enabled' => 'auto sync',
+            'minutes' => 'sync interval',
+        ];
+    }
+
+    /** @return array<string, string> */
     public function rules(): array
     {
         return [
