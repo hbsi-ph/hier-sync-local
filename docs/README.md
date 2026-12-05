@@ -5,7 +5,7 @@ terminals and pushes the attendance to Hier Payroll.
 
 | Document | What is in it |
 |---|---|
-| [USER-GUIDE.md](USER-GUIDE.md) | The Devices page for users: Device link vs Payroll link, statuses, busy states, FAQ, accessibility |
+| [USER-GUIDE.md](USER-GUIDE.md) | The Devices and Settings pages for users: Device link vs Payroll link, statuses, busy states, FAQ, accessibility |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Setup (Node, `npm ci`, `npm run build`), running the app, environment variables, staging, building the installer, versioning and releases |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the pieces fit: Electron shell, Laravel, device bridge, data model, background jobs |
 | [INTERNAL-API.md](INTERNAL-API.md) | The Devices page's server API: Inertia props, form validation, the device actions API, known limitations |
@@ -23,7 +23,8 @@ For AI-assisted work, project rules live in `.claude/rules/` and are linked from
    link** (can this PC reach the terminal) and a **Payroll link** (the last recorded push). Details:
    [USER-GUIDE.md](USER-GUIDE.md).
 2. **Settings:** enter the Hier Payroll website URL, username and password, set the push interval, turn push on,
-   and press **Test connection**.
+   press **Save settings**, then **Test connection** (it tests the saved settings). See
+   [USER-GUIDE.md](USER-GUIDE.md#settings).
 3. **Payroll Sync:** shows when the last push ran, how many logs are unsent, and lets you push a date range.
 4. **Sync logs:** the history of pushes, device syncs, user pulls, tests and setting changes (kept for 30 days).
 5. A device must be registered in Hier Payroll (by serial number) before its logs are accepted. Otherwise its card says

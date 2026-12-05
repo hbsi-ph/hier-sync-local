@@ -17,6 +17,36 @@ Then `npm run dist` builds the installer with the same version in its name.
 
 ## [Unreleased]
 
+### Added
+- **New Settings page** (second part of the interface redesign), built with Vue 3 and Inertia like Devices. It has two
+  independent cards, each with its own Save button: **Payroll push** (switch, website URL, auto push interval, username,
+  password, **Save settings**, **Test connection**, **Remove password**) and **Device auto-sync** (switch, interval in
+  minutes, **Save auto-sync settings**). Details: [docs/USER-GUIDE.md](docs/USER-GUIDE.md#settings).
+- **Test connection warns about unsaved changes.** It always tests the saved settings. If you changed the switch, URL,
+  interval or username, or typed a password, the page says "You have unsaved changes. Testing the saved settings." (with
+  a second line when a password was typed: it is not used until you save).
+- **Password hints.** A "Password saved" or "No password" label next to the field, and, when push is on and no password
+  is saved, "No password is saved, so pushes will be skipped." Saving is not blocked. **Remove password** appears only
+  when a password is saved. The password still goes only to the desktop app, which keeps it encrypted on this PC; it is
+  never in the database, the logs, the page data or a request to the server.
+- When the page is opened outside the desktop app it says "Open this page in the Hier Sync Local desktop app to set the
+  password and test the connection."
+- Validation errors of the two cards are kept apart (Inertia error bags `payroll` and `autoSync`), so an error on one
+  card never shows on the other. See [docs/INTERNAL-API.md](docs/INTERNAL-API.md#settings).
+
+### Changed
+- **URL and username are required only when push is on.** With push off you can clear them (and save). A URL that is not
+  empty must still be a valid https:// address, also with push off. A blank interval is saved as 2 minutes.
+  `POST /payroll-sync` no longer needs `enabled`: absent means off.
+- Friendlier validation messages: "Enter the website address.", "Enter the username.", "Enter a whole number from 1 to
+  60." (push interval) and "Enter a whole number from 5 to 1440." (auto-sync interval).
+- The message after saving the auto-sync card is now "Device auto-sync settings saved."
+- Settings is now an in-app link in the menu (no full page load from Devices).
+
+### Removed
+- The old Blade Settings page (`resources/views/settings/index.blade.php`). The route `settings.index` stays and now
+  renders the Vue page.
+
 ## [1.4.0] - 2026-12-05
 
 ### Added

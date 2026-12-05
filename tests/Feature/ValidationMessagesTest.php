@@ -6,9 +6,9 @@ use Tests\DeviceTestCase;
 
 class ValidationMessagesTest extends DeviceTestCase
 {
-    private function errors(): array
+    private function errors(array $headers = []): array
     {
-        return (array) $this->get('/devices')->viewData('page')['props']['errors'];
+        return (array) $this->get('/devices', $headers)->viewData('page')['props']['errors'];
     }
 
     public function test_device_form_errors_use_friendly_names_and_keep_field_keys(): void
@@ -43,9 +43,9 @@ class ValidationMessagesTest extends DeviceTestCase
     {
         $this->from('/devices')->post('/auto-sync', ['enabled' => 'on', 'minutes' => 4], $this->inertia());
 
-        $errors = $this->errors();
+        $errors = (array) $this->errors()['autoSync'];
         $this->assertSame(['enabled', 'minutes'], array_keys($errors));
         $this->assertSame('The auto sync field must be true or false.', $errors['enabled']);
-        $this->assertSame('The sync interval field must be between 5 and 1440.', $errors['minutes']);
+        $this->assertSame('Enter a whole number from 5 to 1440.', $errors['minutes']);
     }
 }

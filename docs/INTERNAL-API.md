@@ -119,11 +119,87 @@ Otherwise it deletes the device with its users and attendance logs (cascade), cl
 `Device removed (local data deleted).` Nothing is changed on the terminal.
 
 ## Other mutations
-- `POST /auto-sync`: `enabled` required boolean (`true`/`false`, `1`/`0` or `"1"`/`"0"`; the Settings form sends `"0"`/`"1"`; the strings `"true"`, `"false"` and `"on"` are rejected), `minutes` required integer 5 to 1440.
-  Attribute names "auto sync" and "sync interval". Flash `Auto sync settings saved.` Writes a `settings` sync log entry
-  when a value changed. Used by the Settings page; the Devices page does not call it.
+- `POST /auto-sync`: `enabled` required boolean (`true`/`false`, `1`/`0` or `"1"`/`"0"`; the Settings page sends a real `true`/`false`; the strings `"true"`, `"false"` and `"on"` are rejected), `minutes` required integer 5 to 1440.
+  Attribute names "auto sync" and "sync interval". Flash `Device auto-sync settings saved.` Writes a `settings` sync log entry
+  when a value changed. Used by the Settings page; the Devices page does not call it. See [Settings](#settings).
 - `POST /devices/{device}/toggle-auto`: flips the device's `auto_sync`. Flash "Auto sync enabled for NAME." / "disabled".
 - `POST /sdk/register`: registers the ZKTeco SDK (UAC prompt). Flash `ZKTeco SDK registered.` or the error text.
+
+## Settings
+Source: `SyncSettingsController`, `SyncSettingsRequest`, `AutoSyncSettingsRequest`, `resources/js/Pages/Settings/Index.vue`,
+`electron/preload.js`, `electron/main.js`. Tests: `tests/Feature/SettingsPageTest.php`, `SettingsAutoSyncFormTest.php`,
+`ValidationMessagesTest.php`, `LogPushTest.php`; `tests/js/settingsPage.spec.js`; `tests/e2e/settings.spec.js`.
+
+### Page: `GET /settings` (Inertia component `Settings/Index`)
+Both props are lazy (partial reload works). `flash`, `appVersion` and `errors` are shared as on Devices. No secret is
+sent: the payroll password is never read by PHP (a test checks that no secret is in the page data).
+
+| Prop | Type | Notes |
+|---|---|---|
+| `payroll` | `{enabled, url, username, interval, httpAllowed}` | `enabled` bool (`push_enabled === '1'`); `url`, `username` strings (empty when not set); `interval` int 1 to 60 (`LogPusher::intervalMinutes()`, default 2); `httpAllowed` true only when `APP_ENV=local` (the page then uses a plain text input for the URL so `http://` can be typed). |
+| `autoSync` | `{enabled, minutes}` | `enabled` bool (default on); `minutes` int, clamped to 5 to 1440 (default 30). |
+
+### `POST /payroll-sync` (route `sync.save`): payroll push settings
+Fields: `enabled`, `url`, `username`, `interval`. The password is not a field and is ignored if sent. The only caller is
+the Settings page. Validated by `SyncSettingsRequest`:
+
+| Field | Rule |
+|---|---|
+| `enabled` | Absent or `null` means off. `true`/`false`, `1`/`0`, `"1"`/`"0"` and `"true"`/`"false"` are accepted; anything else (an array, `"abc"`, `"on"`, `2`) is a validation error on `enabled`, never a 500. The Vue form always sends a real `true` or `false`. |
+| `url` | Required only when `enabled` is on (whitespace counts as empty). Max 255. When not empty it must pass `LogPusher::normalizeUrl` (HTTPS, or HTTP only when `APP_ENV=local`, a host, no credentials in the URL), also with push off. Empty is stored as `''`. |
+| `username` | Required only when `enabled` is on. Max 255. Trimmed; empty is stored as `''`. |
+| `interval` | Optional whole number 1 to 60. Absent or blank is saved as 2. |
+
+Attribute names: `enabled` = "push switch", `url` = "website address", `username` = "username", `interval` = "auto push
+interval". Messages:
+- URL missing with push on: "Enter the website address."
+- Username missing with push on: "Enter the username."
+- Interval not a whole number from 1 to 60: "Enter a whole number from 1 to 60."
+- URL not valid: "Enter a valid https:// website address."
+
+Responses: success is a redirect back with `flash.ok` = `Payroll sync settings saved.` Failure is a redirect back with the
+messages in the error bag `payroll`, and nothing is saved (no partial save). On success only: a `settings` sync log
+entry summarising the changes (for example "Website URL cleared, username cleared."; none when nothing changed), and the
+retry wait is cleared (`push_failures` and `push_next_attempt_at` set to 0).
+
+### `POST /auto-sync`: device auto-sync settings
+`enabled` required boolean (see Other mutations), `minutes` required whole number 5 to 1440. Message for a bad `minutes`
+(missing, not a whole number, out of range): "Enter a whole number from 5 to 1440." Success flash: `Device auto-sync settings
+saved.` Errors go to the error bag `autoSync`.
+
+### Error bags
+The two forms use the Inertia error bags `payroll` and `autoSync`, so an error on one card (for example on `enabled`)
+never shows on the other. The bag name is set in the Form Request (`$errorBag`) and in the Vue `useForm` post
+(`errorBag`). The shape of the `errors` prop depends on the request header `X-Inertia-Error-Bag`:
+- With the header (the Inertia client sends it when `errorBag` is set, as the Settings page does), the errors arrive **flat**:
+  `errors = { url: "Enter the website address." }`.
+- Without the header the errors are **nested** under the bag name: `errors = { payroll: { url: "..." } }`.
+
+An error on a key that has no field on the page (for example `enabled`) is shown as an error toast.
+
+### Electron bridge (`window.hierSync`)
+Defined in `electron/preload.js`, handled in `electron/main.js`. It exists only inside the desktop app; in a plain browser
+`window.hierSync` is missing and the Settings page shows "Open this page in the Hier Sync Local desktop app to set the
+password and test the connection." and hides the password field and the Test and Remove buttons. Every handler first
+checks that the sender is the app's own page (`trusted(event)`); an untrusted sender gets `false` (`hasPassword`) or `{ok: false, message: 'Not allowed.'}`.
+
+| Method | Returns | What it does | Used by Settings |
+|---|---|---|---|
+| `hasPassword()` | `true`/`false` | Whether the encrypted password file exists. Never returns the password. | Yes (pill and "No password" hint) |
+| `setPassword(password)` | `{ok, message}` | Saves the password with `safeStorage` (Windows protected storage) in user data. Refuses an empty or over 512 characters value ("Invalid password.") and a PC without secure storage ("Secure storage is not available on this PC, so the password was not saved."). | Yes (Save settings, only when a password was typed) |
+| `clearPassword()` | `{ok}` | Deletes the saved password file. | Yes (Remove password) |
+| `testConnection()` | `{ok, message}` | Runs `logs:push --test` with the saved settings and saved password. | Yes (Test connection) |
+| `pushNow()` | `{ok, message}` | Runs a push. | No (unused) |
+| `pushRange(from, to)` | `{ok, message}` | Pushes a date range (`YYYY-MM-DD`, validated in `main.js`). | No (Payroll Sync page, still Blade) |
+
+The password rule: the password goes page, then `window.hierSync.setPassword`, then Electron `safeStorage`, then the
+`HIER_PUSH_PASSWORD` environment variable of the `artisan` child. It is a plain Vue `ref`, not part of the form data, so it
+is never in a request to Laravel, the page data, Inertia history or storage. It is not trimmed (spaces count) and the
+input allows 512 characters. `testConnection()` uses the settings already saved, not the form.
+
+Save order on **Save settings**: if a password was typed, `setPassword` runs first. If it fails, an error toast shows
+and nothing is posted. If it succeeds and the `POST /payroll-sync` then fails validation, the toast "Password saved. Other
+settings were not saved yet." shows.
 
 ## `GET /devices/{device}/status`
 Reachability probe: `{"connected": true|false}`. It opens a TCP connection to the device with a 1 second timeout. It

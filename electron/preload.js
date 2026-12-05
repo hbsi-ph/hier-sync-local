@@ -1,5 +1,5 @@
 // Narrow bridge between the Laravel page (http://127.0.0.1) and the main process.
-// The page can only call these five functions; it never gets Node, and the main process
+// The page can only call these six functions; it never gets Node, and the main process
 // re-checks the sender's origin on every call. The stored password is never sent back to the page.
 const { contextBridge, ipcRenderer } = require('electron');
 

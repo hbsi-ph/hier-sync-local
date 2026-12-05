@@ -127,7 +127,7 @@ class DeviceController extends Controller
             SyncLog::record('settings', 'info', ucfirst(implode(', ', $changes)).'.');
         }
 
-        return back()->with('ok', 'Auto sync settings saved.');
+        return back()->with('ok', 'Device auto-sync settings saved.');
     }
 
     public function toggleAuto(Device $device): RedirectResponse

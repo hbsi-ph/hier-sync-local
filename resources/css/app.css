@@ -150,6 +150,8 @@ h2 { font-size: 16px; font-weight: 700; line-height: 1.3; }
 .btn.primary:active { filter: brightness(0.94); }
 .btn.danger { background: var(--danger-bg); border-color: var(--danger-bg); color: var(--on-danger); }
 .btn.danger:hover { filter: brightness(0.94); }
+.btn.danger-outline { border-color: var(--bad-fg); color: var(--bad-fg); }
+.btn.danger-outline:hover { background: var(--bad-bg); }
 .btn.sm { min-height: 32px; padding: 6px 12px; font-size: 13px; }
 .btn.link { border-color: transparent; background: transparent; min-height: 28px; padding: 4px 8px; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
 .btn.link:hover { background: var(--surface-2); }
@@ -174,9 +176,12 @@ h2 { font-size: 16px; font-weight: 700; line-height: 1.3; }
 .pill.conn { min-width: 112px; }
 
 /* fields */
-.field { display: flex; flex-direction: column; gap: 4px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field label { font-size: 13px; font-weight: 600; }
-.field input[type='text'], .field input[type='number'] { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+.field .labrow { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 24px; flex-wrap: wrap; }
+.fgrid .field > label { display: flex; align-items: center; min-height: 24px; }
+.field .labrow .pill { padding-block: 1px; }
+.field input[type='text'], .field input[type='number'], .field input[type='url'], .field input[type='password'] { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
 .field input:hover { border-color: var(--text); }
 .field input[aria-invalid='true'] { border-color: var(--bad-fg); box-shadow: inset 0 0 0 1px var(--bad-fg); }
 .field input[aria-invalid='true']:focus-visible { box-shadow: inset 0 0 0 1px var(--bad-fg), 0 0 0 2px var(--focus-halo); }
@@ -184,6 +189,31 @@ h2 { font-size: 16px; font-weight: 700; line-height: 1.3; }
 ::placeholder { color: var(--muted); opacity: 1; }
 .err { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; font-weight: 600; color: var(--bad-fg); }
 .err .i { width: 16px; height: 16px; margin-top: 2px; }
+
+/* settings page: cards, field grid (follows the CARD width, not the viewport: the sidebar takes space), actions */
+.sstack { display: grid; gap: 16px; max-width: 880px; }
+.sc { container-type: inline-size; }
+.sc > form { display: grid; gap: 20px; }
+.fgrid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 560px) { .fgrid:not(.two) { grid-template-columns: minmax(0, 1fr) minmax(0, 220px); } }
+@container (min-width: 680px) { .fgrid.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.swrow { display: grid; gap: 4px; min-width: 0; }
+.swrow .sw { font-weight: 700; font-size: 14px; justify-self: start; }
+.swrow .desc { color: var(--muted); font-size: 13px; }
+.nopw { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; font-weight: 600; color: var(--warn-fg); }
+.nopw .i { width: 14px; height: 14px; margin-top: 2px; }
+.note { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--muted); }
+.note .i { width: 14px; height: 14px; margin-top: 2px; }
+.sactions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.actstat { display: grid; flex: 1 1 220px; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; }
+.actstat p { display: flex; gap: 8px; align-items: flex-start; }
+.actstat .i { width: 16px; height: 16px; margin-top: 2px; }
+.actstat .w { color: var(--warn-fg); }
+.actstat .t { color: var(--muted); }
+.actstat .line { display: block; }
+.split { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: flex-end; }
+.split .swrow { flex: 1 1 260px; }
+.split .field { flex: 0 1 190px; }
 
 /* switch: native checkbox (role=switch), >= 3:1 boundary, state not colour only */
 .sw { display: inline-flex; align-items: center; gap: 12px; }

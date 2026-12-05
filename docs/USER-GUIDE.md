@@ -1,4 +1,4 @@
-# User guide: Devices page
+# User guide: Devices and Settings
 
 For the people who use Hier Sync Local to pull attendance from ZKTeco terminals and send it to Hier Payroll. Technical
 details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -6,9 +6,10 @@ details are in [INTERNAL-API.md](INTERNAL-API.md) and [ARCHITECTURE.md](ARCHITEC
 ## The menu on the left
 Six links, in this order: **Devices**, **Users**, **Attendance**, **Payroll Sync**, **Sync logs**, **Settings**.
 
-Only **Devices** has the new design so far. The other five pages keep their old look and open with a full page load, so
-the screen blinks when you switch between them. They will be redesigned one at a time. On the Devices page a narrow window (under 860
-pixels wide) turns the menu into a slim strip of icons; hover or Tab to an icon to see its name. The older pages show
+**Devices** and **Settings** have the new design. The other four pages (**Users**, **Attendance**, **Payroll Sync**, **Sync
+logs**) keep their old look and open with a full page load, so the screen blinks when you switch to or from them. They
+will be redesigned one at a time. On the new pages a narrow window (under 860
+pixels wide) turns the menu into a slim strip of icons; hover or Tab to an icon to see its name. The four older pages show
 the menu as a row of links across the top instead. The version number is at
 the bottom of the menu.
 
@@ -141,10 +142,71 @@ A repeat of the same error does not stack. A long toast is cut after two lines; 
 "Session refreshed, please retry." means the page's session had expired; try your action again.
 
 ### Where is the auto sync setting?
-On **Settings**. The Devices page only shows a read-only summary and the per-device switches.
+On **Settings**, in the Device auto-sync card (see [Settings](#settings)). The Devices page only shows a read-only summary and the per-device switches.
 
 ### Why do the other pages look different?
-Only Devices is redesigned so far (see "The menu on the left").
+Only Devices and Settings are redesigned so far (see "The menu on the left").
+
+## Settings
+Open **Settings** from the menu. It has two cards. Each card has its own save button (**Save settings** and **Save auto-sync
+settings**) and they do not depend on each other: saving one card does not save, change or lose what you typed in the other.
+
+### Payroll push card
+- **Push to Hier Payroll** (switch): when on, the app sends today's logs and any older unsent logs to Hier Payroll on the
+  interval below, while the app is running.
+- **Website URL:** your Hier Payroll address, starting with `https://`. Required when push is on.
+- **Auto push interval (minutes):** how often to push, from 1 to 60. If you leave it empty it is saved as 2.
+- **Username:** the Hier Payroll username for the connection. Required when push is on.
+- **Password:** the Hier Payroll password. It is stored encrypted on this PC only (Windows protected storage). It is never
+  saved in the app's database or logs, and it is never sent to the part of the app that serves the pages. Leave the field
+  empty to keep the password already saved; a "Password saved" or "No password" label shows which one you have.
+- **Save settings** saves the switch, URL, interval, username and, if you typed one, the password.
+- **Test connection** checks the connection to Hier Payroll. It tests the settings that are **saved**, not what is
+  currently typed. If you changed something and did not save, the page says "You have unsaved changes. Testing the saved
+  settings." If you typed a password it adds "The password you typed is not used until you save." Save first, then test.
+  The warning goes away if you change the fields back, or after you save. The result appears as a message at the bottom
+  right; a failed result stays until you close it and a success disappears after a few seconds. With push off the message is "Push to Hier Payroll is turned off."
+- **Remove password** (shown only when a password is saved) deletes the saved password. Pushes then stop until you set a
+  new one.
+
+### Device auto-sync card
+- **Device auto-sync** (switch): pulls new logs from the devices in the background while the app is open.
+- **Every (min. 5 minutes):** how often, from 5 to 1440 minutes.
+- **Save auto-sync settings** saves this card only. The message is "Device auto-sync settings saved." The per-device
+  switches on the Devices page are separate.
+
+### Settings FAQ
+
+#### Which fields are required?
+With push **on**, the website URL and the username are required (the page shows "Required when push is on" under them).
+The password is never required. With push **off** you can empty the URL and the username and save. If the URL box is
+not empty it must still be a valid `https://` address, even with push off; empty it to remove a wrong one.
+
+#### I cleared the URL and username with push off. What does Devices show?
+Each device card's **Payroll link** says **Push off**, and the page shows the line "Payroll push is off". **Not configured**
+shows only when push is on and the URL or username is empty (or the URL is not a valid address). The Settings page does not
+let you save push on without a URL and username, so you would only see it with settings saved earlier.
+
+#### The page says "Open this page in the Hier Sync Local desktop app"
+The password, **Test connection** and **Remove password** only work inside the desktop app, because the app keeps the
+password. If you opened the address in a normal web browser, those parts are hidden. Open Settings in the Hier Sync Local
+window.
+
+#### Push is on but no password is saved
+A hint appears: "No password is saved, so pushes will be skipped." You can still save. Until you type a password and
+press **Save settings**, each push run is skipped and **Sync logs** shows "Username or password is not set."
+
+#### My password did not save
+The page shows the reason from the app, for example "Secure storage is not available on this PC, so the password was not
+saved." Nothing else is saved in that case. If the password saves but the other settings have a mistake, you get
+"Password saved. Other settings were not saved yet." Fix the highlighted field and save again.
+
+#### Where is the password stored? Can I see it?
+It is encrypted on this PC with Windows protected storage, in the app's data folder. You cannot read it back, and the app
+never shows it. To change it, type a new one and save. To delete it, press **Remove password**.
+
+#### What if I change the URL or username?
+Saving settings clears any waiting time left by earlier failed pushes, so the next push runs without waiting.
 
 ## Keyboard and accessibility
 - A **Skip to main content** link is the first Tab stop.

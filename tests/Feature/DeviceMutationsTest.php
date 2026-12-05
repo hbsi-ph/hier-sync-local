@@ -194,18 +194,18 @@ class DeviceMutationsTest extends DeviceTestCase
     {
         Setting::put('auto_sync_enabled', '1');
         foreach ([null, 'yes', 'true', 2, 'on'] as $bad) {
-            $this->post('/auto-sync', ['enabled' => $bad, 'minutes' => 60])->assertSessionHasErrors('enabled');
+            $this->post('/auto-sync', ['enabled' => $bad, 'minutes' => 60])->assertSessionHasErrors('enabled', null, 'autoSync');
         }
-        $this->post('/auto-sync', ['minutes' => 60])->assertSessionHasErrors('enabled');
+        $this->post('/auto-sync', ['minutes' => 60])->assertSessionHasErrors('enabled', null, 'autoSync');
         $this->assertSame('1', Setting::get('auto_sync_enabled'));
     }
 
     public function test_auto_sync_minutes_rules_and_persistence(): void
     {
         foreach ([4, 1441, 'abc', null] as $bad) {
-            $this->post('/auto-sync', ['enabled' => true, 'minutes' => $bad])->assertSessionHasErrors('minutes');
+            $this->post('/auto-sync', ['enabled' => true, 'minutes' => $bad])->assertSessionHasErrors('minutes', null, 'autoSync');
         }
-        $this->from('/devices')->post('/auto-sync', ['enabled' => true, 'minutes' => 5])->assertSessionHas('ok', 'Auto sync settings saved.');
+        $this->from('/devices')->post('/auto-sync', ['enabled' => true, 'minutes' => 5])->assertSessionHas('ok', 'Device auto-sync settings saved.');
         $this->post('/auto-sync', ['enabled' => false, 'minutes' => 1440])->assertSessionHasNoErrors();
         $this->assertSame('1440', Setting::get('auto_sync_minutes'));
         $this->assertSame('0', Setting::get('auto_sync_enabled'));

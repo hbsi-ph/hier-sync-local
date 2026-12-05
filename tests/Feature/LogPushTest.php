@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\AttendanceLog;
 use App\Models\Device;
 use App\Models\Setting;
+use App\Models\SyncLog;
 use App\Services\LogPusher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class LogPushTest extends TestCase
@@ -53,7 +55,7 @@ class LogPushTest extends TestCase
 
         $this->assertTrue($r['ok']);
         $this->assertSame(2, $r['sent']);
-        Http::assertSent(function (Request $req) use ($early, $late) {
+        Http::assertSent(function (Request $req) {
             return $req->url() === self::URL.'/api/sync-local/v1/logs'
                 && $req->hasHeader('Authorization', 'Basic '.base64_encode('sync-user:s3cret'))
                 && $req['deviceSerial'] === 'SN-1'
@@ -209,7 +211,10 @@ class LogPushTest extends TestCase
 
     public function test_settings_page_and_payroll_sync_page_render(): void
     {
-        $this->get('/settings')->assertOk()->assertSee('Save settings')->assertSee('Device auto-sync')->assertSee('Test connection');
+        $this->get('/settings')->assertInertia(fn (Assert $page) => $page
+            ->component('Settings/Index')
+            ->has('payroll')
+            ->has('autoSync'));
         $this->get('/payroll-sync')->assertOk()->assertSee('Push by date range')->assertDontSee('Save settings');
         $this->get('/devices')->assertOk()->assertDontSee('Every (min. 5 minutes)');
     }
@@ -227,10 +232,10 @@ class LogPushTest extends TestCase
 
         app(LogPusher::class)->push();
 
-        $ok = \App\Models\SyncLog::where('type', 'push')->where('level', 'success')->first();
+        $ok = SyncLog::where('type', 'push')->where('level', 'success')->first();
         $this->assertSame('SN-GOOD', $ok->device_serial);
         $this->assertSame(2, $ok->records);
-        $err = \App\Models\SyncLog::where('type', 'push')->where('level', 'error')->first();
+        $err = SyncLog::where('type', 'push')->where('level', 'error')->first();
         $this->assertSame('SN-BAD', $err->device_serial);
         $this->assertStringContainsString('Unknown device', $err->message);
     }
@@ -239,10 +244,10 @@ class LogPushTest extends TestCase
     {
         Http::fake([self::URL.'/*' => Http::response([], 401)]);
         app(LogPusher::class)->test();
-        $this->assertSame('error', \App\Models\SyncLog::where('type', 'test')->value('level'));
+        $this->assertSame('error', SyncLog::where('type', 'test')->value('level'));
 
         $this->post('/payroll-sync', ['url' => 'https://pay.example.com', 'username' => 'sync-user', 'interval' => '7'])->assertSessionHasNoErrors();
-        $line = \App\Models\SyncLog::where('type', 'settings')->first();
+        $line = SyncLog::where('type', 'settings')->first();
         $this->assertStringContainsString('push interval set to 7 min', $line->message);
         $this->assertStringNotContainsString('s3cret', $line->message);
     }
@@ -253,14 +258,14 @@ class LogPushTest extends TestCase
         app(LogPusher::class)->push();
         app(LogPusher::class)->push();
 
-        $this->assertSame(1, \App\Models\SyncLog::where('type', 'skipped')->count());
+        $this->assertSame(1, SyncLog::where('type', 'skipped')->count());
     }
 
     public function test_sync_logs_page_filters_and_exports(): void
     {
         $d = $this->device('SN-1');
-        \App\Models\SyncLog::record('push', 'success', 'Sent 3 record(s).', $d, 3, 120);
-        \App\Models\SyncLog::record('device_sync', 'error', 'Device 10.0.0.2:4370 is not reachable.', $d);
+        SyncLog::record('push', 'success', 'Sent 3 record(s).', $d, 3, 120);
+        SyncLog::record('device_sync', 'error', 'Device 10.0.0.2:4370 is not reachable.', $d);
 
         $this->get('/sync-logs')->assertOk()->assertSee('Sent 3 record(s).')->assertSee('is not reachable');
         $this->get('/sync-logs?level=error')->assertOk()->assertSee('is not reachable')->assertDontSee('Sent 3 record(s).');
@@ -273,18 +278,18 @@ class LogPushTest extends TestCase
 
     public function test_old_sync_logs_are_pruned(): void
     {
-        $old = \App\Models\SyncLog::create(['type' => 'push', 'level' => 'info', 'message' => 'old', 'created_at' => now()->subDays(40)]);
-        \App\Models\SyncLog::record('push', 'info', 'new');
+        $old = SyncLog::create(['type' => 'push', 'level' => 'info', 'message' => 'old', 'created_at' => now()->subDays(40)]);
+        SyncLog::record('push', 'info', 'new');
 
-        $this->assertNull(\App\Models\SyncLog::find($old->id));
-        $this->assertSame(1, \App\Models\SyncLog::count());
+        $this->assertNull(SyncLog::find($old->id));
+        $this->assertSame(1, SyncLog::count());
     }
 
     public function test_version_comes_from_package_json_and_is_shown_and_sent(): void
     {
         $version = json_decode(file_get_contents(base_path('package.json')), true)['version'];
         $this->assertSame($version, config('app.version'));
-        $this->get('/settings')->assertSee('v'.$version);
+        $this->get('/settings')->assertInertia(fn (Assert $page) => $page->where('appVersion', $version));
 
         Http::fake([self::URL.'/*' => Http::response(['success' => true])]);
         app(LogPusher::class)->test();
@@ -295,7 +300,7 @@ class LogPushTest extends TestCase
     {
         $this->post('/payroll-sync', ['url' => 'https://pay.example.com', 'username' => 'u', 'interval' => '10'])->assertSessionHasNoErrors();
         $this->assertSame(10, app(LogPusher::class)->intervalMinutes());
-        $this->post('/payroll-sync', ['url' => 'https://pay.example.com', 'username' => 'u', 'interval' => '0'])->assertSessionHasErrors('interval');
+        $this->post('/payroll-sync', ['url' => 'https://pay.example.com', 'username' => 'u', 'interval' => '0'])->assertSessionHasErrors('interval', null, 'payroll');
     }
 
     public function test_command_rejects_bad_dates(): void
@@ -383,7 +388,7 @@ class LogPushTest extends TestCase
 
     public function test_settings_page_saves_and_rejects_http(): void
     {
-        $this->post('/payroll-sync', ['url' => 'http://x.example.com', 'username' => 'u'])->assertSessionHasErrors('url');
+        $this->post('/payroll-sync', ['url' => 'http://x.example.com', 'username' => 'u'])->assertSessionHasErrors('url', null, 'payroll');
 
         $this->post('/payroll-sync', ['url' => 'https://pay.example.com/', 'username' => 'u2', 'enabled' => '1'])
             ->assertSessionHasNoErrors();
