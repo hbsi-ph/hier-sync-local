@@ -17,6 +17,8 @@ Then `npm run dist` builds the installer with the same version in its name.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-05
+
 ### Added
 - **New Devices page** (first part of the interface redesign; the other five pages still use the old look and open
   with a full page load). The Devices page is now built with Vue 3, Inertia and Tailwind 4: a navy sidebar with the six
