@@ -330,7 +330,15 @@ async function createWindow() {
     win.on('maximize', () => win.unmaximize());
     // Show a splash right away: migrating the database and starting PHP takes several seconds.
     win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(buildSplash()));
-    win.once('ready-to-show', () => { if (!startHidden) win.show(); });
+    win.once('ready-to-show', () => {
+        if (startHidden) return;
+        win.show();
+        // Launched from the installer's finish page, Windows may keep focus on the installer and leave the window behind
+        // it, so the app looks like it is only in the tray. A brief always-on-top pulse brings it to the front.
+        win.setAlwaysOnTop(true);
+        win.focus();
+        setTimeout(() => { if (win && !win.isDestroyed()) win.setAlwaysOnTop(false); }, 500);
+    });
 
     // Windows/Electron can leave the page without keyboard focus (inputs show but won't accept typing),
     // e.g. after the splash is swapped for the app or after a native confirm() dialog. Re-focus the page.
