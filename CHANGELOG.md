@@ -17,6 +17,9 @@ Then `npm run dist` builds the installer with the same version in its name.
 
 ## [Unreleased]
 
+### Fixed
+- The first launch on a machine always shows the window instead of starting hidden in the tray.
+
 ## [1.4.0] - 2026-12-05
 
 ### Added

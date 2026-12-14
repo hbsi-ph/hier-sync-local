@@ -250,7 +250,13 @@ function registerPushIpc() {
 }
 
 const ICON_PATH = path.join(__dirname, 'icon.png');
-const startHidden = process.argv.includes('--hidden');
+// The very first launch on a machine always shows the window, even if started with --hidden (a leftover login item).
+const firstRunMarker = path.join(app.getPath('userData'), 'first-run-done');
+const isFirstRun = !fs.existsSync(firstRunMarker);
+if (isFirstRun) {
+    try { fs.mkdirSync(path.dirname(firstRunMarker), { recursive: true }); fs.writeFileSync(firstRunMarker, new Date().toISOString()); } catch { /* best effort */ }
+}
+const startHidden = process.argv.includes('--hidden') && !isFirstRun;
 let win;
 let tray;
 let quitting = false;
