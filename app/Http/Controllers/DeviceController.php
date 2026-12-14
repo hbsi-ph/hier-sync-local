@@ -2,32 +2,64 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AutoSyncSettingsRequest;
+use App\Http\Requests\DeviceRequest;
+use App\Http\Resources\DeviceResource;
 use App\Models\AttendanceLog;
-use App\Models\Setting;
 use App\Models\Device;
-use App\Services\LogSyncer;
-use App\Services\ZkemClient;
+use App\Models\Setting;
+use App\Models\SyncLog;
+use App\Services\DeviceActionStore;
+use App\Services\DeviceSyncLock;
+use App\Services\LogPusher;
+use App\Services\SdkEnvironment;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DeviceController extends Controller
 {
-    public function index(): View
+    public function index(SdkEnvironment $sdk, DeviceActionStore $actions): Response
     {
-        return view('devices.index', [
-            'devices' => Device::withCount(['logs', 'users'])->orderBy('name')->get(),
-            'lastPush' => \App\Models\SyncLog::where('type', 'push')->whereNotNull('device_id')->orderByDesc('id')->limit(200)->get()->unique('device_id')->keyBy('device_id'),
-            'problem' => ZkemClient::environmentProblem(),
-            'today' => AttendanceLog::where('punched_at', '>=', now()->startOfDay())->count(),
+        $devices = null;
+        // Newest payroll push per device (main's "Last push" line on the device card).
+        $lastPush = SyncLog::where('type', 'push')->whereNotNull('device_id')->orderByDesc('id')->limit(200)->get()->unique('device_id')->keyBy('device_id');
+        $load = function () use (&$devices) {
+            return $devices ??= Device::withCount(['logs', 'users'])->orderBy('name')->get();
+        };
+
+        return Inertia::render('Devices/Index', [
+            'devices' => fn () => $load()
+                ->map(fn (Device $d) => (new DeviceResource($d, $actions->current($d->id), $lastPush->get($d->id)))->resolve())
+                ->values()
+                ->all(),
+            'stats' => fn () => [
+                'devices' => $load()->count(),
+                'users' => (int) $load()->sum('users_count'),
+                'records' => (int) $load()->sum('logs_count'),
+                // Start of the day in the app timezone (Asia/Manila); punches are stored as device-local time.
+                'today' => AttendanceLog::where('punched_at', '>=', now()->startOfDay())->count(),
+            ],
+            'problem' => fn () => $sdk->problem(),
+            'sdkRegistered' => fn () => $sdk->registered(),
+            // Derived from settings only; the payroll password never reaches PHP or the page.
+            'payroll' => fn () => [
+                'enabled' => Setting::get('push_enabled', '0') === '1',
+                'configured' => LogPusher::normalizeUrl((string) Setting::get('push_url', '')) !== null
+                    && trim((string) Setting::get('push_username', '')) !== '',
+            ],
+            'autoSync' => fn () => [
+                'enabled' => Setting::get('auto_sync_enabled', '1') === '1',
+                'minutes' => max(5, (int) Setting::get('auto_sync_minutes', 30)),
+            ],
         ]);
     }
 
-    public function registerSdk(): RedirectResponse
+    public function registerSdk(SdkEnvironment $sdk): RedirectResponse
     {
         try {
-            ZkemClient::registerSdk();
+            $sdk->register();
 
             return back()->with('ok', 'ZKTeco SDK registered.');
         } catch (\Throwable $e) {
@@ -35,29 +67,40 @@ class DeviceController extends Controller
         }
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(DeviceRequest $request): RedirectResponse
     {
-        Device::create($this->validated($request));
+        Device::create($request->validated());
 
         return back()->with('ok', 'Device added.');
     }
 
-    public function update(Request $request, Device $device): RedirectResponse
+    public function update(DeviceRequest $request, Device $device): RedirectResponse
     {
-        $device->update($this->validated($request));
+        $device->update($request->validated());
 
         return back()->with('ok', 'Device updated.');
     }
 
-    public function destroy(Device $device): RedirectResponse
+    public function destroy(Device $device, DeviceActionStore $actions): RedirectResponse
     {
-        $device->delete();
+        // Same lock as manual actions and auto-sync: a busy device cannot be deleted.
+        $lock = DeviceSyncLock::for($device->id);
+        if (! $lock->get()) {
+            return back()->with('error', 'This device is busy (a sync or action is running). Try again when it finishes.');
+        }
+
+        try {
+            $device->delete();
+            $actions->forgetDevice($device->id);
+        } finally {
+            $lock->release();
+        }
 
         return back()->with('ok', 'Device removed (local data deleted).');
     }
 
     /** Quick reachability probe, polled by the Devices page to show Connected: Yes/No. */
-    public function status(Device $device): \Illuminate\Http\JsonResponse
+    public function status(Device $device): JsonResponse
     {
         $probe = @fsockopen($device->ip, $device->port, $errno, $errstr, 1);
         if ($probe) {
@@ -67,44 +110,24 @@ class DeviceController extends Controller
         return response()->json(['connected' => (bool) $probe]);
     }
 
-    public function test(Device $device): RedirectResponse
+    public function autoSyncSettings(AutoSyncSettingsRequest $request): RedirectResponse
     {
-        return $this->run(function (ZkemClient $zk) use ($device) {
-            $sn = $zk->serialNumber();
-            $time = $zk->deviceTime();
-            $device->update(['serial_number' => $sn]);
-
-            return "Connected. Serial: ".($sn ?? 'n/a').'. Device time: '.($time?->toDateTimeString() ?? 'n/a');
-        }, $device);
-    }
-
-    public function syncLogs(Device $device, LogSyncer $syncer): RedirectResponse
-    {
-        $message = $syncer->syncAndRecord($device);
-
-        return $device->fresh()->last_sync_ok
-            ? back()->with('ok', "Attendance synced: {$message}.")
-            : back()->with('error', $message);
-    }
-
-    public function autoSyncSettings(Request $request): RedirectResponse
-    {
-        $data = $request->validate(['minutes' => 'required|integer|between:5,1440']);
         $changes = [];
         $enabled = $request->boolean('enabled') ? '1' : '0';
+        $minutes = $request->validated('minutes');
         if (Setting::get('auto_sync_enabled', '1') !== $enabled) {
             $changes[] = 'device auto-sync '.($enabled === '1' ? 'turned on' : 'turned off');
         }
-        if ((string) Setting::get('auto_sync_minutes', 30) !== (string) $data['minutes']) {
-            $changes[] = "device auto-sync interval set to {$data['minutes']} min";
+        if ((string) Setting::get('auto_sync_minutes', 30) !== (string) $minutes) {
+            $changes[] = "device auto-sync interval set to {$minutes} min";
         }
         Setting::put('auto_sync_enabled', $enabled);
-        Setting::put('auto_sync_minutes', $data['minutes']);
+        Setting::put('auto_sync_minutes', $minutes);
         if ($changes) {
-            \App\Models\SyncLog::record('settings', 'info', ucfirst(implode(', ', $changes)).'.');
+            SyncLog::record('settings', 'info', ucfirst(implode(', ', $changes)).'.');
         }
 
-        return back()->with('ok', 'Auto sync settings saved.');
+        return back()->with('ok', 'Device auto-sync settings saved.');
     }
 
     public function toggleAuto(Device $device): RedirectResponse
@@ -112,61 +135,5 @@ class DeviceController extends Controller
         $device->update(['auto_sync' => ! $device->auto_sync]);
 
         return back()->with('ok', 'Auto sync '.($device->auto_sync ? 'enabled' : 'disabled')." for {$device->name}.");
-    }
-    public function syncUsers(Device $device): RedirectResponse
-    {
-        return $this->run(function (ZkemClient $zk) use ($device) {
-            $users = $zk->users();
-            DB::transaction(function () use ($users, $device) {
-                foreach ($users as $u) {
-                    $row = $device->users()->firstOrNew(['enroll_number' => $u['enroll_number']]);
-                    // A full name kept here only holds while the device still stores the name we saw last;
-                    // if someone renamed the user on the terminal, the device wins.
-                    if ($row->exists && $row->name !== $u['name']) {
-                        $row->display_name = null;
-                    }
-                    $row->fill($u)->save();
-                }
-            });
-
-            \App\Models\SyncLog::record('pull_users', 'success', 'Pulled '.count($users).' user(s) from the device.', $device, count($users));
-
-            return 'Users synced: '.count($users).' on device.';
-        }, $device, 'pull_users');
-    }
-
-    public function syncTime(Device $device): RedirectResponse
-    {
-        return $this->run(
-            fn (ZkemClient $zk) => $zk->syncTime() ? 'Device clock set to this PC\'s time.' : 'Device refused the time update.',
-            $device
-        );
-    }
-
-    private function run(callable $action, Device $device, ?string $logType = null): RedirectResponse
-    {
-        try {
-            $zk = app(ZkemClient::class, ['machineNumber' => $device->machine_number])->connect($device->ip, $device->port);
-            $message = $action($zk);
-            $zk->disconnect();
-
-            return back()->with('ok', $message);
-        } catch (\Throwable $e) {
-            if ($logType) {
-                \App\Models\SyncLog::record($logType, 'error', $e->getMessage(), $device);
-            }
-
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    private function validated(Request $request): array
-    {
-        return $request->validate([
-            'name' => 'required|string|max:100',
-            'ip' => 'required|string|max:100',
-            'port' => 'required|integer|between:1,65535',
-            'machine_number' => 'required|integer|min:1',
-        ]);
     }
 }

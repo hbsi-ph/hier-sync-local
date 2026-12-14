@@ -17,7 +17,7 @@ class AttendanceLog extends Model
         8 => 'Fingerprint + Password + Card', 15 => 'Face',
     ];
 
-    public const IN_OUT_MODES = [0 => 'Check-In', 1 => 'Check-Out', 2 => 'Break-Out', 3 => 'Break-In', 4 => 'OT-In', 5 => 'OT-Out'];
+    public const IN_OUT_MODES = [0 => 'Check in', 1 => 'Check out', 2 => 'Break out', 3 => 'Break in', 4 => 'Overtime in', 5 => 'Overtime out'];
 
     public function device(): BelongsTo
     {
@@ -31,6 +31,6 @@ class AttendanceLog extends Model
 
     public function getInOutLabelAttribute(): string
     {
-        return self::IN_OUT_MODES[$this->in_out_mode] ?? (string) $this->in_out_mode;
+        return self::IN_OUT_MODES[$this->in_out_mode] ?? 'Mode '.$this->in_out_mode;
     }
 }

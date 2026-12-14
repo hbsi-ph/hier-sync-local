@@ -12,7 +12,7 @@ class LogSyncer
     /** Pulls attendance from the device and stores records not seen before. Returns the number of new records. */
     public function sync(Device $device): int
     {
-        $zk = (new ZkemClient($device->machine_number))->connect($device->ip, $device->port);
+        $zk = app(ZkemClient::class, ['machineNumber' => $device->machine_number])->connect($device->ip, $device->port);
 
         // The push to Hier Payroll identifies logs by device serial, so every device needs one.
         // Fetch it here instead of relying on someone pressing "Test"; a failure must not block the sync.
