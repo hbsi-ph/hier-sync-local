@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Models\AttendanceLog;
 use App\Models\Setting;
 use App\Models\SyncLog;
+use App\Support\NativeCaCurlFactory;
+use GuzzleHttp\Handler\CurlHandler;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -282,27 +285,32 @@ class LogPusher
 
     private function get(array $config)
     {
-        return Http::withBasicAuth($config['username'], $config['password'])
-            ->withUserAgent('HierSyncLocal/'.config('app.version'))
-            ->acceptJson()
-            ->timeout((int) config('sync.timeout'))
-            ->connectTimeout((int) config('sync.connect_timeout'))
-            ->withoutRedirecting()
-            ->get($config['url'].config('sync.status_path'));
+        return $this->client($config)->get($config['url'].config('sync.status_path'));
     }
 
     private function post(array $config, string $deviceSerial, array $logs)
     {
-        return Http::withBasicAuth($config['username'], $config['password'])
+        return $this->client($config)->asJson()->post($config['url'].config('sync.path'), [
+            'deviceSerial' => $deviceSerial,
+            'logs' => $logs,
+        ]);
+    }
+
+    private function client(array $config): PendingRequest
+    {
+        $client = Http::withBasicAuth($config['username'], $config['password'])
             ->withUserAgent('HierSyncLocal/'.config('app.version'))
-            ->acceptJson()->asJson()
+            ->acceptJson()
             ->timeout((int) config('sync.timeout'))
             ->connectTimeout((int) config('sync.connect_timeout'))
-            ->withoutRedirecting() // never replay credentials to a redirect target
-            ->post($config['url'].config('sync.path'), [
-                'deviceSerial' => $deviceSerial,
-                'logs' => $logs,
-            ]);
+            ->withoutRedirecting(); // never replay credentials to a redirect target
+
+        // The bundled PHP ships no CA file, so verify certificates against the Windows certificate store.
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+            $client->setHandler(new CurlHandler(['handle_factory' => new NativeCaCurlFactory]));
+        }
+
+        return $client;
     }
 
     /** The documented `404 {"success":false,"message":"Unknown device."}`: the serial is not registered in Hier Payroll. */

@@ -19,6 +19,8 @@ Then `npm run dist` builds the installer with the same version in its name.
 
 ### Fixed
 - The first launch on a machine always shows the window instead of starting hidden in the tray.
+- Payroll push and **Test connection** no longer fail with "cURL error 60" (unable to get local issuer certificate):
+  server certificates are now checked against the Windows certificate store.
 
 ## [1.4.0] - 2026-12-05
 
