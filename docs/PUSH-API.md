@@ -3,6 +3,7 @@
 Base URL = the **Website URL** saved in Settings (HTTPS required; plain HTTP only when `APP_ENV=local`).
 Authentication: HTTP Basic (the credential's username and password). Requests send
 `User-Agent: HierSyncLocal/<version>` and `Accept: application/json`. Redirects are never followed.
+On Windows the server certificate is verified against the Windows certificate store.
 
 Paths are in `config/sync.php` (`path`, `status_path`).
 
